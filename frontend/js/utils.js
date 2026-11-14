@@ -129,4 +129,7 @@ if (typeof window !== 'undefined') {
   window.Utils = Utils;
 }
 
-export default Utils;
+// CommonJS support for Node/testing environments
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = Utils;
+}

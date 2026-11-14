@@ -59,4 +59,7 @@ if (typeof window !== 'undefined') {
   window.CONFIG = CONFIG;
 }
 
-export default CONFIG;
+// CommonJS support for Node/testing environments
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = CONFIG;
+}

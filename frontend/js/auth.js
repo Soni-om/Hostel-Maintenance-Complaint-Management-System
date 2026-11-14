@@ -280,4 +280,7 @@ if (typeof window !== 'undefined') {
   window.Auth = Auth;
 }
 
-export default Auth;
+// CommonJS support for Node/testing environments
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = Auth;
+}

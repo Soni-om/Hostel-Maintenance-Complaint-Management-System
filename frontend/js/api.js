@@ -267,4 +267,7 @@ if (typeof window !== 'undefined') {
   window.Api = Api;
 }
 
-export default Api;
+// CommonJS support for Node/testing environments
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = Api;
+}
