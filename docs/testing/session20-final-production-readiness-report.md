@@ -138,3 +138,4 @@ The following synthetic accounts are available for verification on the productio
 As the Senior Engineering Team responsible for the HostelCare platform, we certify that the production deployment on Railway and Vercel meets all reliability, performance, security, and architectural requirements.
 
 **HostelCare is officially PRODUCTION READY.**
+
