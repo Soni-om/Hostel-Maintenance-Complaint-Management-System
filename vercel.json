@@ -5,75 +5,75 @@
   "rewrites": [
     {
       "source": "/",
-      "destination": "/frontend/index.html"
+      "destination": "/frontend"
     },
     {
       "source": "/index.html",
-      "destination": "/frontend/index.html"
+      "destination": "/frontend"
     },
     {
       "source": "/login",
-      "destination": "/frontend/pages/auth/login.html"
+      "destination": "/frontend/pages/auth/login"
     },
     {
       "source": "/login.html",
-      "destination": "/frontend/pages/auth/login.html"
+      "destination": "/frontend/pages/auth/login"
     },
     {
       "source": "/register",
-      "destination": "/frontend/pages/auth/register.html"
+      "destination": "/frontend/pages/auth/register"
     },
     {
       "source": "/register.html",
-      "destination": "/frontend/pages/auth/register.html"
+      "destination": "/frontend/pages/auth/register"
     },
     {
       "source": "/dashboard",
-      "destination": "/frontend/pages/student/dashboard.html"
+      "destination": "/frontend/pages/student/dashboard"
     },
     {
       "source": "/dashboard.html",
-      "destination": "/frontend/pages/student/dashboard.html"
+      "destination": "/frontend/pages/student/dashboard"
     },
     {
       "source": "/complaints",
-      "destination": "/frontend/pages/student/complaints.html"
+      "destination": "/frontend/pages/student/complaints"
     },
     {
       "source": "/complaints.html",
-      "destination": "/frontend/pages/student/complaints.html"
+      "destination": "/frontend/pages/student/complaints"
     },
     {
       "source": "/new-complaint",
-      "destination": "/frontend/pages/student/new-complaint.html"
+      "destination": "/frontend/pages/student/new-complaint"
     },
     {
       "source": "/new-complaint.html",
-      "destination": "/frontend/pages/student/new-complaint.html"
+      "destination": "/frontend/pages/student/new-complaint"
     },
     {
       "source": "/complaint-details",
-      "destination": "/frontend/pages/student/complaint-details.html"
+      "destination": "/frontend/pages/student/complaint-details"
     },
     {
       "source": "/complaint-details.html",
-      "destination": "/frontend/pages/student/complaint-details.html"
+      "destination": "/frontend/pages/student/complaint-details"
     },
     {
       "source": "/staff/dashboard",
-      "destination": "/frontend/pages/staff/dashboard.html"
+      "destination": "/frontend/pages/staff/dashboard"
     },
     {
       "source": "/staff/dashboard.html",
-      "destination": "/frontend/pages/staff/dashboard.html"
+      "destination": "/frontend/pages/staff/dashboard"
     },
     {
       "source": "/admin/dashboard",
-      "destination": "/frontend/pages/admin/dashboard.html"
+      "destination": "/frontend/pages/admin/dashboard"
     },
     {
       "source": "/admin/dashboard.html",
-      "destination": "/frontend/pages/admin/dashboard.html"
+      "destination": "/frontend/pages/admin/dashboard"
     },
     {
       "source": "/pages/:match*",
