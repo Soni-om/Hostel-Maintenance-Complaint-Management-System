@@ -837,7 +837,10 @@ export async function initProductionDatabase(options = {}) {
       }
 
       await connection.query('SET FOREIGN_KEY_CHECKS = 0');
-      const seedResult = await executeSeeds(connection, seedStatements, { dryRun: isDryRun });
+      const seedResult = await executeSeeds(connection, seedStatements, {
+        dryRun: isDryRun,
+        skipSeedIfPopulated: options.skipSeedIfPopulated
+      });
       await connection.query('SET FOREIGN_KEY_CHECKS = 1');
 
       seeded = true;
