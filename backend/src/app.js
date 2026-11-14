@@ -45,6 +45,16 @@ const corsOptions = {
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
+    // Allow all Vercel deployment preview and production domains (*.vercel.app)
+    try {
+      const parsed = new URL(origin);
+      if (parsed.hostname.endsWith('.vercel.app')) {
+        return callback(null, true);
+      }
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') {
+        return callback(null, true);
+      }
+    } catch {}
     const error = new Error(`CORS blocked: Origin '${origin}' is not in the allowed list.`);
     error.statusCode = 403;
     return callback(error);
