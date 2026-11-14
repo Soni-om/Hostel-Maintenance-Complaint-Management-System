@@ -861,7 +861,7 @@ export async function initProductionDatabase(options = {}) {
   } finally {
     if (ownsConnection && connection) {
       connection.release();
-      if (pool) {
+      if (pool && !options.preservePool) {
         await pool.end();
       }
     }
@@ -878,6 +878,11 @@ export async function ensureDatabaseInitialized() {
     console.log('Validating database schema and demonstration data...');
     const result = await initProductionDatabase({
       confirmProduction: true,
+      seed: true,
+      allowExistingSchema: true,
+      skipSeedIfPopulated: true,
+      preservePool: true
+    });
       seed: true,
       allowExistingSchema: true,
       skipSeedIfPopulated: true
