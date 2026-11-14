@@ -27,6 +27,12 @@ async function startServer() {
 
   if (dbHealth.success) {
     console.log(`✓ MySQL Connection Pool established successfully (Database: ${dbHealth.database}, Latency: ${dbHealth.latencyMs}ms).`);
+    try {
+      const { ensureDatabaseInitialized } = await import('./backend/database/initProductionDatabase.js');
+      await ensureDatabaseInitialized();
+    } catch (initErr) {
+      console.warn(`! Database Initialization Notice: ${initErr.message}`);
+    }
   } else {
     console.warn(`! MySQL Pool Warning: Could not connect to database on startup (${dbHealth.error}).`);
     console.warn('  The server will continue running; check your DB_HOST, DB_USER, and DB_PASSWORD in .env.');
