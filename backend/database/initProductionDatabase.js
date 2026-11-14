@@ -883,10 +883,6 @@ export async function ensureDatabaseInitialized() {
       skipSeedIfPopulated: true,
       preservePool: true
     });
-      seed: true,
-      allowExistingSchema: true,
-      skipSeedIfPopulated: true
-    });
     if (result && result.tablesCreated > 0) {
       console.log(`✓ Database initialized: ${result.tablesCreated} tables created, demonstration seed data applied.`);
     } else {
