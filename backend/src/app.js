@@ -8,7 +8,7 @@ import cors from 'cors';
 import multer from 'multer';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pool, { testConnection } from './config/db.js';
+import pool, { testConnection, checkSchemaReadiness, REQUIRED_TABLES } from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import staffRoutes from './routes/staffRoutes.js';
@@ -84,16 +84,59 @@ app.use('/uploads', (req, res) => {
 });
 
 // ==========================================
-// 3. Health Check Routes (App & Database)
+// 3. Health, Liveness & Schema Readiness Routes
 // ==========================================
 const apiPrefix = process.env.API_PREFIX || '/api/v1';
 
 /**
- * Health check handler that performs a live SELECT 1 probe against MySQL
+ * Lightweight liveness probe: verifies Express process is running and unblocked.
+ * Returns HTTP 200 immediately without executing database queries.
+ */
+function handleLivenessCheck(req, res) {
+  return res.status(200).json({
+    status: 'alive',
+    application: 'HostelCare',
+    version: '1.0.0',
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * Dedicated schema readiness probe: verifies MySQL connectivity AND presence of all 8 required tables.
+ * Returns HTTP 200 if schema is complete, HTTP 503 if disconnected or tables are missing.
+ * Never executes DDL, migrations, or database writes.
+ */
+async function handleReadinessCheck(req, res) {
+  const readiness = await checkSchemaReadiness();
+  const statusCode = readiness.ready ? 200 : 503;
+
+  return res.status(statusCode).json({
+    status: readiness.ready ? 'ready' : 'not_ready',
+    application: 'HostelCare',
+    version: '1.0.0',
+    database: {
+      status: readiness.connected ? 'connected' : 'disconnected',
+      schema: readiness.ready ? 'complete' : (readiness.connected ? 'incomplete' : 'unreachable'),
+      latencyMs: readiness.latencyMs,
+      ...(!readiness.ready && {
+        message: readiness.connected
+          ? 'Required database schema is incomplete'
+          : 'Database service is temporarily unreachable'
+      })
+    },
+    timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * Backward-compatible general health check handler.
+ * Evaluates both MySQL connection and schema completeness.
+ * Returns HTTP 200 only when healthy and schema is complete; HTTP 503 otherwise.
  */
 async function handleHealthCheck(req, res) {
-  const dbHealth = await testConnection();
-  const isHealthy = dbHealth.success;
+  const readiness = await checkSchemaReadiness();
+  const isHealthy = readiness.ready;
   const statusCode = isHealthy ? 200 : 503;
 
   return res.status(statusCode).json({
@@ -104,10 +147,15 @@ async function handleHealthCheck(req, res) {
     uptimeSeconds: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
     database: {
-      status: isHealthy ? 'connected' : 'disconnected',
-      latencyMs: dbHealth.latencyMs,
-      database: isHealthy ? (dbHealth.database || 'hostelcare_db') : undefined,
-      ...(!isHealthy && { message: 'Database service is temporarily unavailable' })
+      status: readiness.connected ? 'connected' : 'disconnected',
+      schema: readiness.ready ? 'complete' : (readiness.connected ? 'incomplete' : 'unreachable'),
+      latencyMs: readiness.latencyMs,
+      database: readiness.connected ? (readiness.database || 'hostelcare_db') : undefined,
+      ...(!isHealthy && {
+        message: readiness.connected
+          ? 'Database schema is incomplete'
+          : 'Database service is temporarily unavailable'
+      })
     }
   });
 }
@@ -131,7 +179,17 @@ async function handleDbHealthCheck(req, res) {
   });
 }
 
-// Health Check Endpoints
+// Liveness Probes (Process Health)
+app.get('/api/live', handleLivenessCheck);
+app.get('/api/health/live', handleLivenessCheck);
+app.get(`${apiPrefix}/live`, handleLivenessCheck);
+
+// Readiness Probes (Database & Schema Health)
+app.get('/api/ready', handleReadinessCheck);
+app.get('/api/health/ready', handleReadinessCheck);
+app.get(`${apiPrefix}/ready`, handleReadinessCheck);
+
+// General Health Check Endpoints (Backward Compatible)
 app.get('/api/health', handleHealthCheck);
 app.get('/api/health/db', handleDbHealthCheck);
 app.get(`${apiPrefix}/health`, handleHealthCheck);
@@ -153,33 +211,51 @@ app.get('/', (req, res) => {
 
 // ==========================================
 // 4. Feature Routes (Authentication & Identity)
+// Guarded by Schema Readiness Gate
 // ==========================================
-app.use('/api/auth', authRoutes);
-app.use(`${apiPrefix}/auth`, authRoutes);
+
+/**
+ * Schema Readiness Gate Middleware.
+ * Prevents business endpoints from executing queries when schema is uninitialized or DB is down.
+ */
+async function requireSchemaReadiness(req, res, next) {
+  const readiness = await checkSchemaReadiness();
+  if (!readiness.ready) {
+    return res.status(503).json({
+      success: false,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Application database is currently initializing or unavailable. Please retry shortly.'
+    });
+  }
+  next();
+}
+
+app.use('/api/auth', requireSchemaReadiness, authRoutes);
+app.use(`${apiPrefix}/auth`, requireSchemaReadiness, authRoutes);
 
 // User Administration & Account Provisioning (Admin only)
-app.use('/api/users', userRoutes);
-app.use(`${apiPrefix}/users`, userRoutes);
+app.use('/api/users', requireSchemaReadiness, userRoutes);
+app.use(`${apiPrefix}/users`, requireSchemaReadiness, userRoutes);
 
 // Staff Operations & Maintenance Queue (Staff & Admin only)
-app.use('/api/staff', staffRoutes);
-app.use(`${apiPrefix}/staff`, staffRoutes);
+app.use('/api/staff', requireSchemaReadiness, staffRoutes);
+app.use(`${apiPrefix}/staff`, requireSchemaReadiness, staffRoutes);
 
 // Complaint Categories Master (Student, Staff, Admin)
-app.use('/api/categories', categoryRoutes);
-app.use(`${apiPrefix}/categories`, categoryRoutes);
+app.use('/api/categories', requireSchemaReadiness, categoryRoutes);
+app.use(`${apiPrefix}/categories`, requireSchemaReadiness, categoryRoutes);
 
 // Maintenance Complaints (Student submission)
-app.use('/api/complaints', complaintRoutes);
-app.use(`${apiPrefix}/complaints`, complaintRoutes);
+app.use('/api/complaints', requireSchemaReadiness, complaintRoutes);
+app.use(`${apiPrefix}/complaints`, requireSchemaReadiness, complaintRoutes);
 
 // Administrator Operations & System Governance (Admin only)
-app.use('/api/admin', adminRoutes);
-app.use(`${apiPrefix}/admin`, adminRoutes);
+app.use('/api/admin', requireSchemaReadiness, adminRoutes);
+app.use(`${apiPrefix}/admin`, requireSchemaReadiness, adminRoutes);
 
 // Dashboard Statistics (Role-scoped for Student, Staff, Admin)
-app.use('/api/stats', statsRoutes);
-app.use(`${apiPrefix}/stats`, statsRoutes);
+app.use('/api/stats', requireSchemaReadiness, statsRoutes);
+app.use(`${apiPrefix}/stats`, requireSchemaReadiness, statsRoutes);
 
 // ==========================================
 // 5. Centralized 404 Route Handler
