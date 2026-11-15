@@ -238,7 +238,7 @@
       </div>
       <div class="flex gap-2">
         <button class="btn btn-secondary btn-sm" onclick="switchTab('categories')">Manage Categories</button>
-        <button class="btn btn-primary btn-sm" onclick="openProvisionModal()">+ Provision Staff</button>
+        <button class="btn btn-primary btn-sm" onclick="openProvisionModal()">+ Provision User</button>
       </div>
     </div>
 
@@ -395,7 +395,7 @@
           <button class="btn btn-secondary btn-sm" onclick="resetUserFilters()">Reset</button>
         </div>
         <div>
-          <button class="btn btn-primary btn-sm" onclick="openProvisionModal()">+ Provision Staff</button>
+          <button class="btn btn-primary btn-sm" onclick="openProvisionModal()">+ Provision User</button>
         </div>
       </div>
 
@@ -465,37 +465,48 @@
        MODALS
        ========================================== -->
 
-  <!-- Modal: Provision Staff -->
+  <!-- Modal: Provision User (Student or Staff) -->
   <div class="modal-overlay" id="modal-provision-staff" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 class="card-title" style="margin: 0;">Controlled Staff Account Provisioning</h3>
+        <h3 class="card-title" style="margin: 0;">Controlled Account Provisioning</h3>
         <button class="btn btn-secondary btn-sm" onclick="closeProvisionModal()">✕</button>
       </div>
       <form id="provision-staff-form">
         <div class="modal-body grid grid-cols-2" style="gap: 1rem;">
           <div style="grid-column: span 2;">
-            <p class="text-muted text-sm">Provision a verified hostel maintenance staff technician or supervisor.</p>
+            <p class="text-muted text-sm">Provision an authorized Student Resident or Hostel Maintenance Staff account.</p>
+          </div>
+          <div style="grid-column: span 2;">
+            <label class="form-label" for="provision-role">Account Type *</label>
+            <select id="provision-role" class="form-control" onchange="toggleProvisionRoleFields()">
+              <option value="student" selected>Student Resident</option>
+              <option value="staff">Hostel Staff Member / Technician</option>
+            </select>
           </div>
           <div>
             <label class="form-label" for="staff-name">Full Name *</label>
-            <input type="text" id="staff-name" class="form-control" placeholder="e.g. Ramesh Kumar" required>
+            <input type="text" id="staff-name" class="form-control" placeholder="e.g. Rahul Sharma" required>
           </div>
           <div>
-            <label class="form-label" for="staff-email">Official Email *</label>
-            <input type="email" id="staff-email" class="form-control" placeholder="e.g. ramesh.plumber@hostelcare.edu" required>
+            <label class="form-label" for="staff-email">Official Institutional Email *</label>
+            <input type="email" id="staff-email" class="form-control" placeholder="e.g. rahul.cs23@hostelcare.edu" required>
           </div>
           <div>
             <label class="form-label" for="staff-password">Initial Password *</label>
             <input type="password" id="staff-password" class="form-control" placeholder="Min 6 characters" required minlength="6">
           </div>
-          <div>
-            <label class="form-label" for="staff-designation">Designation *</label>
-            <input type="text" id="staff-designation" class="form-control" placeholder="e.g. Plumber, Electrician" required>
+          <div id="field-staff-designation" style="display: none;">
+            <label class="form-label" for="staff-designation">Staff Designation *</label>
+            <input type="text" id="staff-designation" class="form-control" placeholder="e.g. Electrician, Plumber, Supervisor">
+          </div>
+          <div id="field-student-room">
+            <label class="form-label" for="student-room">Room Number *</label>
+            <input type="text" id="student-room" class="form-control" placeholder="e.g. A-102" required>
           </div>
           <div>
-            <label class="form-label" for="staff-block">Assigned Hostel Block</label>
-            <select id="staff-block" class="form-control">
+            <label class="form-label" for="staff-block">Hostel Block *</label>
+            <select id="staff-block" class="form-control" required>
               <option value="Block A">Block A (North Wing)</option>
               <option value="Block B">Block B (South Wing)</option>
               <option value="Block C">Block C (East Wing)</option>
@@ -508,7 +519,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeProvisionModal()">Cancel</button>
-          <button type="submit" id="btn-submit-provision" class="btn btn-primary">Create Staff Account</button>
+          <button type="submit" id="btn-submit-provision" class="btn btn-primary">Create Student Account</button>
         </div>
       </form>
     </div>
@@ -1048,15 +1059,41 @@
       }
     }
 
-    // Provision Staff Modal controls
+    // Toggle role-specific fields in provision modal
+    function toggleProvisionRoleFields() {
+      const role = document.getElementById('provision-role').value;
+      const desigField = document.getElementById('field-staff-designation');
+      const roomField = document.getElementById('field-student-room');
+      const desigInput = document.getElementById('staff-designation');
+      const roomInput = document.getElementById('student-room');
+      const submitBtn = document.getElementById('btn-submit-provision');
+      
+      if (role === 'student') {
+        if (desigField) desigField.style.display = 'none';
+        if (roomField) roomField.style.display = 'block';
+        if (desigInput) desigInput.required = false;
+        if (roomInput) roomInput.required = true;
+        if (submitBtn) submitBtn.textContent = 'Create Student Account';
+      } else {
+        if (desigField) desigField.style.display = 'block';
+        if (roomField) roomField.style.display = 'none';
+        if (desigInput) desigInput.required = true;
+        if (roomInput) roomInput.required = false;
+        if (submitBtn) submitBtn.textContent = 'Create Staff Account';
+      }
+    }
+
+    // Provision User Modal controls
     function openProvisionModal() {
       document.getElementById('modal-provision-staff').style.display = 'flex';
+      toggleProvisionRoleFields();
       document.getElementById('staff-name').focus();
     }
 
     function closeProvisionModal() {
       document.getElementById('modal-provision-staff').style.display = 'none';
       document.getElementById('provision-staff-form').reset();
+      toggleProvisionRoleFields();
     }
 
     // DOM Ready initialization and form bindings
@@ -1064,7 +1101,7 @@
       checkStatus();
       loadDashboardStats();
 
-      // Form: Provision Staff
+      // Form: Provision User (Student or Staff)
       const provForm = document.getElementById('provision-staff-form');
       if (provForm) {
         provForm.addEventListener('submit', async (e) => {
@@ -1072,13 +1109,15 @@
           const submitBtn = document.getElementById('btn-submit-provision');
           const originalText = submitBtn.textContent;
 
+          const role = document.getElementById('provision-role') ? document.getElementById('provision-role').value : 'student';
           const payload = {
             name: document.getElementById('staff-name').value.trim(),
             email: document.getElementById('staff-email').value.trim(),
             password: document.getElementById('staff-password').value,
-            role: 'staff',
-            staff_designation: document.getElementById('staff-designation').value.trim(),
+            role: role,
             hostel_block: document.getElementById('staff-block').value,
+            room_number: role === 'student' ? (document.getElementById('student-room')?.value?.trim() || undefined) : undefined,
+            staff_designation: role === 'staff' ? (document.getElementById('staff-designation')?.value?.trim() || undefined) : undefined,
             phone: document.getElementById('staff-phone').value.trim() || undefined
           };
 
@@ -1088,13 +1127,13 @@
 
             const response = await window.Api.post('/admin/users', payload);
             if (window.Utils) {
-              window.Utils.showToast(response.message || 'Staff account created successfully!', 'success');
+              window.Utils.showToast(response.message || `${role === 'student' ? 'Student' : 'Staff'} account created successfully!`, 'success');
             }
             closeProvisionModal();
             loadDashboardStats();
             if (currentTab === 'users') loadUsers();
           } catch (err) {
-            const msg = err.data?.message || err.message || 'Failed to provision staff account.';
+            const msg = err.data?.message || err.message || 'Failed to provision account.';
             if (window.Utils) {
               window.Utils.showToast(msg, 'danger');
             } else {

@@ -3,150 +3,99 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Student Registration — HostelCare</title>
+  <title>Student Registration Policy — HostelCare</title>
   <link rel="stylesheet" href="/assets/css/variables.css">
   <link rel="stylesheet" href="/assets/css/main.css">
   <link rel="stylesheet" href="/assets/css/components.css">
+  <style>
+    body {
+      background-color: #F3F7FD;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .policy-card {
+      width: 100%;
+      max-width: 520px;
+      background: #FFFFFF;
+      border: 1px solid #DCE6F3;
+      border-radius: 16px;
+      padding: 2.5rem 2rem;
+      box-shadow: 0 4px 20px rgba(22, 59, 112, 0.08);
+      text-align: center;
+    }
+    .policy-icon-wrap {
+      width: 60px;
+      height: 60px;
+      background: #EBF2FC;
+      color: #1769D2;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.25rem;
+    }
+    .badge-closed {
+      display: inline-block;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      color: #92400E;
+      margin-bottom: 1rem;
+    }
+  </style>
 </head>
-<body style="justify-content: center; align-items: center; min-height: 100vh; padding: 2rem 1rem;">
+<body>
 
-  <main class="card" style="width: 100%; max-width: 520px;">
-    <div class="text-center" style="margin-bottom: 2rem;">
-      <a href="/" class="brand" style="justify-content: center; margin-bottom: 0.75rem;">
-        <span class="brand-icon">H</span>
-        <span>HostelCare</span>
-      </a>
-      <h2>Student Registration</h2>
-      <p class="text-muted text-sm">Register your hostel residency to submit & track maintenance complaints</p>
+  <main class="policy-card">
+    <div class="policy-icon-wrap">
+      <!-- Shield Lock SVG -->
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+      </svg>
     </div>
 
-    <form id="register-form">
-      <div class="form-group">
-        <label class="form-label" for="name">Full Name</label>
-        <input type="text" id="name" class="form-input" placeholder="e.g. John Doe" required>
-      </div>
+    <div>
+      <span class="badge-closed">Admin-Controlled Access</span>
+    </div>
 
-      <div class="form-group">
-        <label class="form-label" for="email">College Email Address</label>
-        <input type="email" id="email" class="form-input" placeholder="e.g. john.doe@campus.edu" required>
-      </div>
+    <h2 style="color: #163B70; font-weight: 800; font-size: 1.5rem; margin: 0 0 0.75rem;">Public Registration Closed</h2>
+    
+    <p style="color: #64748B; font-size: 0.9375rem; line-height: 1.6; margin: 0 0 1.75rem;">
+      Student resident accounts are strictly managed and provisioned by authorized <strong>Hostel Administrators</strong>. Public self-registration has been disabled per institutional policy.
+    </p>
 
-      <div class="grid grid-cols-2" style="gap: 1rem;">
-        <div class="form-group">
-          <label class="form-label" for="hostel_block">Hostel Block</label>
-          <select id="hostel_block" class="form-select" required>
-            <option value="" disabled selected>Select Block</option>
-            <option value="Block A">Block A (North Wing)</option>
-            <option value="Block B">Block B (South Wing)</option>
-            <option value="Block C">Block C (East Wing)</option>
-            <option value="Block D">Block D (West Wing)</option>
-          </select>
-        </div>
+    <div style="background: #F8FAFC; border: 1px solid #DCE6F3; border-radius: 12px; padding: 1.25rem; margin-bottom: 2rem; text-align: left;">
+      <h4 style="margin: 0 0 0.5rem; font-size: 0.875rem; color: #163B70;">How to get your student account:</h4>
+      <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.8125rem; color: #475569; line-height: 1.6;">
+        <li>Contact your Hostel Warden or Hostel Administrative Office.</li>
+        <li>Provide your official university Roll Number and room allotment details.</li>
+        <li>Once provisioned by the Administrator, use your official credentials to sign in.</li>
+      </ul>
+    </div>
 
-        <div class="form-group">
-          <label class="form-label" for="room_number">Room Number</label>
-          <input type="text" id="room_number" class="form-input" placeholder="e.g. B-204" required>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2" style="gap: 1rem;">
-        <div class="form-group">
-          <label class="form-label" for="phone">Phone Number</label>
-          <input type="tel" id="phone" class="form-input" placeholder="e.g. +91 9876543210" required>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="password">Password</label>
-          <input type="password" id="password" class="form-input" placeholder="Min. 6 characters" minlength="6" required>
-        </div>
-      </div>
-
-      <div style="margin-top: 1.5rem;">
-        <button type="submit" class="btn btn-primary btn-block">Complete Registration</button>
-      </div>
-    </form>
-
-    <div class="text-center" style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--color-border);">
-      <p class="text-sm text-muted" style="margin-bottom: 0.5rem;">
-        Already registered? <a href="/pages/auth/login.html">Sign In Here</a>
-      </p>
-      <p class="text-xs text-muted" style="margin-bottom: 1rem;">
-        <a href="/">← Return to Main Portal</a>
-      </p>
-
-      <!-- Live Backend Status -->
-      <div id="auth-status" style="font-size: var(--font-xs); color: var(--color-text-muted); display: flex; align-items: center; justify-content: center; gap: 6px;">
-        <span id="auth-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-light);"></span>
-        <span id="auth-label">Checking API...</span>
-      </div>
+    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+      <a href="/pages/auth/login.html?portal=student" class="btn btn-primary" style="background: #1769D2; padding: 0.75rem; border-radius: 8px; font-weight: 600; text-decoration: none; display: block;">
+        Go to Student Portal Login →
+      </a>
+      <a href="/" style="color: #64748B; font-size: 0.8125rem; text-decoration: none; font-weight: 600;">
+        ← Return to Main Portal Selection
+      </a>
     </div>
   </main>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/api.js"></script>
-  <script src="/js/utils.js"></script>
-  <script>
-    async function checkStatus() {
-      const dot = document.getElementById('auth-dot');
-      const label = document.getElementById('auth-label');
-      try {
-        const data = await window.Api.checkHealth({ silent: true });
-        if (data.database && data.database.status === 'connected') {
-          dot.style.background = 'var(--color-success)';
-          dot.style.boxShadow = '0 0 6px rgba(22, 163, 74, 0.6)';
-          label.textContent = `Backend & MySQL Online (${data.database.latencyMs}ms)`;
-        } else {
-          dot.style.background = 'var(--color-warning)';
-          dot.style.boxShadow = 'none';
-          label.textContent = 'API Online (Database Disconnected)';
-        }
-      } catch (err) {
-        dot.style.boxShadow = 'none';
-        if (err.status === 503) {
-          dot.style.background = 'var(--color-warning)';
-          label.textContent = 'Service Degraded (DB Offline)';
-        } else {
-          dot.style.background = 'var(--color-danger)';
-          label.textContent = 'Backend Offline';
-        }
-      }
-    }
-    document.addEventListener('DOMContentLoaded', checkStatus);
+  <footer style="margin-top: 2rem; text-align: center; font-size: 0.8125rem; color: #64748B;">
+    © HostelCare | Hostel Maintenance & Complaint Management System
+  </footer>
 
-    const registerForm = document.getElementById('register-form');
-    registerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const submitBtn = registerForm.querySelector('button[type="submit"]');
-      const originalText = submitBtn.textContent;
-
-      const payload = {
-        name: document.getElementById('name').value.trim(),
-        email: document.getElementById('email').value.trim(),
-        hostel_block: document.getElementById('hostel_block').value,
-        room_number: document.getElementById('room_number').value.trim(),
-        phone: document.getElementById('phone').value.trim(),
-        password: document.getElementById('password').value
-      };
-
-      try {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Registering Account...';
-
-        const result = await window.Api.post('/auth/register', payload);
-        Utils.showToast(result.message || 'Registration successful! Redirecting to login...', 'success');
-        registerForm.reset();
-
-        setTimeout(() => {
-          window.location.href = '/pages/auth/login.html';
-        }, 1500);
-      } catch (err) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalText;
-        const errorMsg = err.data?.message || err.message || 'Registration failed. Please check your input.';
-        Utils.showToast(errorMsg, 'danger');
-      }
-    });
-  </script>
 </body>
 </html>
-
