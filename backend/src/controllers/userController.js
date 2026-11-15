@@ -11,10 +11,10 @@ const BCRYPT_SALT_ROUNDS = 10;
 
 const UserController = {
   /**
-   * Controlled Staff Account Provisioning
+   * Controlled Account Provisioning (Student & Staff)
    * POST /api/users or /api/v1/users
    * Access: Admin only
-   * Policy: Staff accounts only (Admin accounts are strictly system-seeded)
+   * Policy: Student and Staff accounts (Admin accounts are strictly system-seeded)
    */
   async provisionUser(req, res) {
     try {
@@ -25,10 +25,11 @@ const UserController = {
         role,
         phone,
         staff_designation,
-        hostel_block
+        hostel_block,
+        room_number
       } = req.body;
 
-      // 1. Enforce strict Master Role Table policy: Staff accounts only (Admin is system-seeded)
+      // 1. Enforce strict Master Role Table policy: Student & Staff only (Admin is system-seeded)
       const requestedRole = (role || '').toLowerCase().trim();
       if (requestedRole === 'admin') {
         return res.status(400).json({
@@ -36,10 +37,10 @@ const UserController = {
           message: 'Policy Denied: Administrator accounts are strictly system-seeded and cannot be created via the API.'
         });
       }
-      if (requestedRole !== 'staff') {
+      if (requestedRole !== 'staff' && requestedRole !== 'student') {
         return res.status(400).json({
           success: false,
-          message: `Invalid provisioning role '${role}'. Only 'staff' accounts can be provisioned via this endpoint.`
+          message: `Invalid provisioning role '${role}'. Only 'staff' and 'student' accounts can be provisioned by an administrator.`
         });
       }
 
@@ -67,23 +68,25 @@ const UserController = {
         }
       }
 
-      // 6. Persist staff user record
+      // 6. Persist user record (student or staff)
       const newUser = await UserModel.createUser({
         name,
         email: normalizedEmail,
         passwordHash,
         phone,
-        role: 'staff',
+        role: requestedRole,
         accountStatus: 'active',
         blockId,
-        hostelBlock: hostel_block,
-        staffDesignation: staff_designation ? staff_designation.trim() : null
+        hostelBlock: hostel_block ? hostel_block.trim() : null,
+        roomNumber: requestedRole === 'student' && room_number ? room_number.trim() : null,
+        staffDesignation: requestedRole === 'staff' && staff_designation ? staff_designation.trim() : null
       });
 
       // 7. Return safe user data without password_hash
+      const roleLabel = requestedRole === 'student' ? 'Student' : 'Staff';
       return res.status(201).json({
         success: true,
-        message: 'Staff account provisioned successfully.',
+        message: `${roleLabel} account provisioned successfully.`,
         user: {
           id: newUser.id,
           name: newUser.name,
@@ -93,6 +96,7 @@ const UserController = {
           phone: newUser.phone,
           block_id: newUser.block_id,
           hostel_block: newUser.hostel_block,
+          room_number: newUser.room_number,
           staff_designation: newUser.staff_designation,
           created_at: newUser.created_at
         }

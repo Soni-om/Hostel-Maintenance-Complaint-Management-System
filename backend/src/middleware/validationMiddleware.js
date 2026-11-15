@@ -159,8 +159,8 @@ export const validateUserProvisioningRules = [
       if (normalized === 'admin') {
         throw new Error("Policy Denied: Administrator accounts are strictly system-seeded and cannot be created via the API.");
       }
-      if (normalized !== 'staff') {
-        throw new Error(`Invalid provisioning role '${val}'. Only 'staff' accounts can be provisioned via this endpoint.`);
+      if (normalized !== 'staff' && normalized !== 'student') {
+        throw new Error(`Invalid provisioning role '${val}'. Only 'staff' and 'student' accounts can be provisioned by an administrator.`);
       }
       return true;
     }),
@@ -183,6 +183,12 @@ export const validateUserProvisioningRules = [
     .isString().withMessage('Hostel block must be a string.')
     .trim()
     .isLength({ max: 50 }).withMessage('Hostel block name cannot exceed 50 characters.'),
+
+  body('room_number')
+    .optional({ nullable: true, checkFalsy: true })
+    .isString().withMessage('Room number must be a string.')
+    .trim()
+    .isLength({ max: 20 }).withMessage('Room number cannot exceed 20 characters.'),
 
   handleValidationErrors
 ];

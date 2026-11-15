@@ -12,10 +12,16 @@ const router = Router();
 
 /**
  * @route   POST /api/auth/register or /api/v1/auth/register
- * @desc    Student self-registration
- * @access  Public
+ * @desc    Public student self-registration disabled per institutional security policy
+ * @access  Disabled / Restricted (Student accounts must be provisioned by Admin)
  */
-router.post('/register', validateRegistrationRules, AuthController.register);
+router.post('/register', (req, res) => {
+  return res.status(403).json({
+    success: false,
+    code: 'REGISTRATION_DISABLED',
+    message: 'Public student self-registration is disabled per institutional security policy. Student resident accounts must be provisioned directly by an authorized Hostel Administrator.'
+  });
+});
 
 /**
  * @route   POST /api/auth/login or /api/v1/auth/login
