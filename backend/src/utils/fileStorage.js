@@ -14,14 +14,27 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Root uploads directory: allows environment override for persistent cloud volume mounts
-export const UPLOAD_ROOT = process.env.UPLOAD_DIR
+export let UPLOAD_ROOT = process.env.UPLOAD_DIR
   ? path.resolve(process.env.UPLOAD_DIR)
   : path.resolve(__dirname, '..', '..', 'uploads');
-export const COMPLAINTS_UPLOAD_DIR = path.join(UPLOAD_ROOT, 'complaints');
+export let COMPLAINTS_UPLOAD_DIR = path.join(UPLOAD_ROOT, 'complaints');
 
-// Ensure storage directory exists
-if (!fs.existsSync(COMPLAINTS_UPLOAD_DIR)) {
-  fs.mkdirSync(COMPLAINTS_UPLOAD_DIR, { recursive: true });
+// Ensure storage directory exists safely with container fallback
+try {
+  if (!fs.existsSync(COMPLAINTS_UPLOAD_DIR)) {
+    fs.mkdirSync(COMPLAINTS_UPLOAD_DIR, { recursive: true });
+  }
+} catch (err) {
+  console.warn(`[STORAGE] Upload directory '${COMPLAINTS_UPLOAD_DIR}' unwritable (${err.message}). Falling back to container '/tmp/uploads'.`);
+  UPLOAD_ROOT = path.resolve('/tmp', 'uploads');
+  COMPLAINTS_UPLOAD_DIR = path.join(UPLOAD_ROOT, 'complaints');
+  try {
+    if (!fs.existsSync(COMPLAINTS_UPLOAD_DIR)) {
+      fs.mkdirSync(COMPLAINTS_UPLOAD_DIR, { recursive: true });
+    }
+  } catch (tmpErr) {
+    console.warn(`[STORAGE] Container fallback warning:`, tmpErr.message);
+  }
 }
 
 /**
