@@ -75,4 +75,11 @@ router.patch('/:id', requireRole('admin'), validateUserUpdateRules, UserControll
  */
 router.patch('/:id/status', requireRole('admin'), validateUserStatusRules, UserController.updateStatus);
 
+/**
+ * @route   POST /api/users/:id/resend-invite or /api/v1/users/:id/resend-invite
+ * @desc    Resend onboarding email invitation and new password setup token
+ * @access  Admin only
+ */
+router.post('/:id/resend-invite', requireRole('admin'), UserController.resendInvite);
+
 export default router;

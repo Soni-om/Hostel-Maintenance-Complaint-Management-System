@@ -6,6 +6,7 @@
 import bcrypt from 'bcryptjs';
 import UserModel from '../models/userModel.js';
 import { generateToken } from '../utils/jwt.js';
+import emailService from '../services/emailService.js';
 
 const BCRYPT_SALT_ROUNDS = 10;
 
@@ -227,6 +228,73 @@ const AuthController = {
       return res.status(500).json({
         success: false,
         message: 'An unexpected error occurred during logout.'
+      });
+    }
+  },
+
+  /**
+   * Verify Password Setup Token (Without consuming)
+   * GET /api/v1/auth/verify-setup-token?token=...
+   */
+  async verifySetupToken(req, res) {
+    try {
+      const token = req.query.token || req.body?.token;
+      const result = await emailService.verifySetupToken(token);
+      if (!result.valid) {
+        return res.status(400).json({
+          success: false,
+          valid: false,
+          message: result.message
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        valid: true,
+        user: result.user
+      });
+    } catch (error) {
+      console.error('Verify Setup Token Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'An unexpected internal error occurred while validating setup token.'
+      });
+    }
+  },
+
+  /**
+   * Consume Setup Token & Set Initial Account Password
+   * POST /api/v1/auth/setup-password
+   */
+  async setupPassword(req, res) {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password) {
+        return res.status(400).json({
+          success: false,
+          message: 'Both setup token and new password are required.'
+        });
+      }
+
+      const result = await emailService.consumeSetupToken({
+        rawToken: token,
+        newPassword: password
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: result.message
+      });
+    } catch (error) {
+      if (error.statusCode) {
+        return res.status(error.statusCode).json({
+          success: false,
+          message: error.message
+        });
+      }
+      console.error('Setup Password Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'An unexpected internal error occurred while setting account password.'
       });
     }
   }

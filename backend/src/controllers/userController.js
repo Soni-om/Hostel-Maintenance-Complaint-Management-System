@@ -4,12 +4,15 @@
  * directory lookup, and account status administration.
  */
 
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import UserModel from '../models/userModel.js';
 import { isCloudinaryConfigured, uploadImageBufferToCloudinary } from '../utils/cloudinary.js';
 import { enqueueCleanupJob } from '../utils/cloudinaryLifecycle.js';
 import { validateAndProcessProfilePhoto } from '../utils/fileStorage.js';
 import { resolveUserAvatar } from '../utils/avatarGenerator.js';
+import { isValidUsername } from '../utils/usernameGenerator.js';
+import emailService, { createPasswordSetupToken, enqueueWelcomeEmail, processEmailOutbox } from '../services/emailService.js';
 
 const BCRYPT_SALT_ROUNDS = 10;
 
@@ -26,6 +29,7 @@ const UserController = {
         name,
         email,
         password,
+        username,
         role,
         phone,
         staff_designation,
@@ -48,10 +52,27 @@ const UserController = {
         });
       }
 
-      // 2. Normalize email
+      // 2. Validate custom username if provided
+      if (username) {
+        if (!isValidUsername(username)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid username format. Usernames must be 3-50 characters long and contain only letters, numbers, dots, hyphens, and underscores.'
+          });
+        }
+        const usernameExists = await UserModel.isUsernameTaken(username);
+        if (usernameExists) {
+          return res.status(409).json({
+            success: false,
+            message: 'A user account with this username already exists.'
+          });
+        }
+      }
+
+      // 3. Normalize email
       const normalizedEmail = email.trim().toLowerCase();
 
-      // 3. Check for duplicate email
+      // 4. Check for duplicate email
       const existingUser = await UserModel.findByEmail(normalizedEmail);
       if (existingUser) {
         return res.status(409).json({
@@ -60,10 +81,11 @@ const UserController = {
         });
       }
 
-      // 4. Hash password using bcryptjs (10 rounds)
-      const passwordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+      // 5. Hash password using bcryptjs (10 rounds)
+      const initialPassword = password || crypto.randomBytes(8).toString('hex') + 'A1!';
+      const passwordHash = await bcrypt.hash(initialPassword, BCRYPT_SALT_ROUNDS);
 
-      // 5. Resolve block_id if hostel_block name is provided
+      // 6. Resolve block_id if hostel_block name is provided
       let blockId = null;
       if (hostel_block) {
         const matchedBlock = await UserModel.findBlock(hostel_block);
@@ -72,31 +94,52 @@ const UserController = {
         }
       }
 
-      // 6. Persist user record (student or staff)
+      // 7. Persist user record (student or staff)
       const newUser = await UserModel.createUser({
         name,
         email: normalizedEmail,
         passwordHash,
+        username: username || null,
         phone,
         role: requestedRole,
         accountStatus: 'active',
+        onboardingStatus: 'pending',
         blockId,
         hostelBlock: hostel_block ? hostel_block.trim() : null,
         roomNumber: requestedRole === 'student' && room_number ? room_number.trim() : null,
         staffDesignation: requestedRole === 'staff' && staff_designation ? staff_designation.trim() : null
       });
 
-      // 7. Return safe user data without password_hash
+      // 8. Generate single-use password setup token and queue welcome onboarding email
+      try {
+        const { rawToken } = await createPasswordSetupToken(newUser.id);
+        await enqueueWelcomeEmail({
+          userId: newUser.id,
+          name: newUser.name,
+          email: newUser.email,
+          username: newUser.username,
+          role: newUser.role,
+          rawToken
+        });
+        // Trigger background outbox processing asynchronously
+        processEmailOutbox().catch(err => console.error('Outbox delivery notice:', err.message));
+      } catch (emailErr) {
+        console.warn('Welcome email queue notice:', emailErr.message);
+      }
+
+      // 9. Return safe user data without password_hash
       const roleLabel = requestedRole === 'student' ? 'Student' : 'Staff';
       return res.status(201).json({
         success: true,
-        message: `${roleLabel} account provisioned successfully.`,
+        message: `${roleLabel} account provisioned successfully. Welcome invitation queued.`,
         user: {
           id: newUser.id,
           name: newUser.name,
+          username: newUser.username,
           email: newUser.email,
           role: newUser.role,
           account_status: newUser.account_status,
+          onboarding_status: newUser.onboarding_status,
           phone: newUser.phone,
           block_id: newUser.block_id,
           hostel_block: newUser.hostel_block,
@@ -529,6 +572,71 @@ const UserController = {
       return res.status(500).json({
         success: false,
         message: 'An unexpected internal error occurred while deleting profile photo.'
+      });
+    }
+  },
+
+  /**
+   * Resend Onboarding / Password Setup Invitation Email
+   * POST /api/v1/admin/users/:id/resend-invite or POST /api/v1/users/:id/resend-invite
+   * Access: Admin only
+   */
+  async resendInvite(req, res) {
+    try {
+      const targetUserId = parseInt(req.params.id, 10);
+      if (isNaN(targetUserId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid user ID parameter.'
+        });
+      }
+
+      const targetUser = await UserModel.findById(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({
+          success: false,
+          message: 'User account not found.'
+        });
+      }
+
+      if (targetUser.role === 'admin') {
+        return res.status(400).json({
+          success: false,
+          message: 'Setup invitations cannot be sent to administrator accounts.'
+        });
+      }
+
+      // Generate new single-use token (invalidates any old unconsumed tokens)
+      const { rawToken } = await createPasswordSetupToken(targetUser.id);
+
+      // Enqueue welcome email in durable email_outbox
+      const outboxId = await enqueueWelcomeEmail({
+        userId: targetUser.id,
+        name: targetUser.name,
+        email: targetUser.email,
+        username: targetUser.username,
+        role: targetUser.role,
+        rawToken
+      });
+
+      // Update onboarding status to pending if not already
+      if (targetUser.onboarding_status !== 'pending') {
+        await UserModel.updateUser(targetUser.id, { onboarding_status: 'pending' });
+      }
+
+      // Asynchronously process email outbox
+      processEmailOutbox().catch(err => console.error('Outbox delivery notice:', err.message));
+
+      return res.status(200).json({
+        success: true,
+        message: `Invitation email resent successfully to ${targetUser.email}.`,
+        outbox_id: outboxId
+      });
+    } catch (error) {
+      console.error('Resend Invite Controller Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'An unexpected internal error occurred while resending invitation.'
       });
     }
   }

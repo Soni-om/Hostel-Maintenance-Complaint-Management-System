@@ -38,6 +38,20 @@ router.post('/login', validateLoginRules, AuthController.login);
 router.get('/me', requireAuth, AuthController.getMe);
 
 /**
+ * @route   GET /api/auth/verify-setup-token or /api/v1/auth/verify-setup-token
+ * @desc    Verify single-use password setup token validity
+ * @access  Public
+ */
+router.get('/verify-setup-token', AuthController.verifySetupToken);
+
+/**
+ * @route   POST /api/auth/setup-password or /api/v1/auth/setup-password
+ * @desc    Set initial password via verified invitation setup token
+ * @access  Public
+ */
+router.post('/setup-password', AuthController.setupPassword);
+
+/**
  * @route   POST /api/auth/logout or /api/v1/auth/logout
  * @desc    Client logout acknowledgment
  * @access  Public / Authenticated
