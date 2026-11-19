@@ -119,7 +119,7 @@ async function runAudit() {
     assert.strictEqual(processed.height, 400);
 
     // Verify metadata stripped
-    const meta = await sharp(processed.buffer).metadata();
+    const meta = await sharp(processed.processedBuffer).metadata();
     assert.strictEqual(meta.format, 'webp');
     assert.strictEqual(meta.width, 400);
     assert.strictEqual(meta.height, 400);
