@@ -167,8 +167,8 @@ const AdminController = {
           u.name AS student_name,
           cat.name AS category_name
         FROM complaints c
-        JOIN users u ON c.student_id = u.id
-        JOIN complaint_categories cat ON c.category_id = cat.id
+        LEFT JOIN users u ON c.student_id = u.id
+        LEFT JOIN complaint_categories cat ON c.category_id = cat.id
         ORDER BY c.created_at DESC
         LIMIT 10
       `);

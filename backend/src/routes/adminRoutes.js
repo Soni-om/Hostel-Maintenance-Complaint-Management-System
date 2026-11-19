@@ -9,12 +9,15 @@ import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
 import AdminController from '../controllers/adminController.js';
 import UserController from '../controllers/userController.js';
 import CategoryController from '../controllers/categoryController.js';
+import StaffController from '../controllers/staffController.js';
 import {
   validateUserProvisioningRules,
   validateUserStatusRules,
   validateUserUpdateRules,
   validateCategoryCreationRules,
-  validateCategoryUpdateRules
+  validateCategoryUpdateRules,
+  validateStaffComplaintQueryRules,
+  validateComplaintIdRules
 } from '../middleware/validationMiddleware.js';
 
 const router = Router();
@@ -42,5 +45,9 @@ router.put('/categories/:id', validateCategoryUpdateRules, CategoryController.up
 router.patch('/categories/:id', validateCategoryUpdateRules, CategoryController.updateCategory);
 router.patch('/categories/:id/status', CategoryController.updateStatus);
 router.delete('/categories/:id', CategoryController.deleteCategory);
+
+// Complaint Management Sub-Resource (Full Administrative Oversight)
+router.get('/complaints', validateStaffComplaintQueryRules, StaffController.getStaffComplaints);
+router.get('/complaints/:id', validateComplaintIdRules, StaffController.getComplaintById);
 
 export default router;

@@ -18,6 +18,40 @@ const MAX_CREATION_RETRIES = 3;
 
 const ComplaintModel = {
   /**
+   * Checks whether the student already has an active complaint in the same category
+   * with matching room/block or identical title.
+   * Protects student privacy by strictly querying against studentId.
+   *
+   * @param {object} params
+   * @param {number} params.studentId
+   * @param {number} params.categoryId
+   * @param {string} params.hostelBlock
+   * @param {string} params.roomNumber
+   * @param {string} params.title
+   * @returns {Promise<object|null>} Matched active complaint or null
+   */
+  async checkPotentialDuplicate({ studentId, categoryId, hostelBlock, roomNumber, title }) {
+    const trimmedTitle = (title || '').trim().toLowerCase();
+    const [rows] = await pool.query(
+      `SELECT c.id, c.ticket_number, c.title, c.description, c.status, c.created_at,
+              c.hostel_block, c.room_number, cat.name AS category_name
+       FROM complaints c
+       LEFT JOIN complaint_categories cat ON c.category_id = cat.id
+       WHERE c.student_id = ?
+         AND c.category_id = ?
+         AND c.status IN ('pending', 'assigned', 'in_progress')
+         AND (
+           LOWER(TRIM(c.title)) = ?
+           OR (LOWER(TRIM(c.hostel_block)) = LOWER(TRIM(?)) AND LOWER(TRIM(c.room_number)) = LOWER(TRIM(?)))
+         )
+       ORDER BY c.created_at DESC
+       LIMIT 1`,
+      [studentId, categoryId, trimmedTitle, (hostelBlock || '').trim(), (roomNumber || '').trim()]
+    );
+    return rows.length > 0 ? rows[0] : null;
+  },
+
+  /**
    * Atomically creates a complaint and logs its initial status history entry
    * Employs fresh-transaction retry on collision and guarantees relational integrity
    * 

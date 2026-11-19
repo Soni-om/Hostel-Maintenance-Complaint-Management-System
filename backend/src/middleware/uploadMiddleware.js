@@ -9,8 +9,8 @@ import multer from 'multer';
 // 5 MB maximum file size cap (5 * 1024 * 1024 bytes)
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-// Allowed image MIME types
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+// Allowed image MIME types (supporting JPEG variants and WebP)
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/pjpeg'];
 
 // Storage Engine: Memory storage (buffers file in memory for signature verification & EXIF stripping)
 const memoryStorage = multer.memoryStorage();

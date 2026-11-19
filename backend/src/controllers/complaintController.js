@@ -15,7 +15,7 @@ const ComplaintController = {
    */
   async createComplaint(req, res, next) {
     try {
-      const { title, description, category_id, room_number } = req.body;
+      const { title, description, category_id, room_number, confirm_duplicate } = req.body;
 
       // 1. Derive student ownership and location strictly from authenticated profile
       const studentId = req.user.id;
@@ -24,7 +24,35 @@ const ComplaintController = {
       // Room number fallback: use request room_number if provided, else student registered room
       const resolvedRoomNumber = (room_number && room_number.trim()) || req.user.room_number;
 
-      // 2. Atomically create complaint, initial pending history, and optional photo attachment
+      // 2. Duplicate Detection: Warn if student has an existing active complaint in this category/location
+      const isConfirmed = confirm_duplicate === true || confirm_duplicate === 'true' || confirm_duplicate === '1' || confirm_duplicate === 1;
+      if (!isConfirmed) {
+        const potentialDuplicate = await ComplaintModel.checkPotentialDuplicate({
+          studentId,
+          categoryId: parseInt(category_id, 10),
+          hostelBlock,
+          roomNumber: resolvedRoomNumber,
+          title
+        });
+
+        if (potentialDuplicate) {
+          return res.status(409).json({
+            success: false,
+            code: 'POTENTIAL_DUPLICATE',
+            message: `A similar active complaint (${potentialDuplicate.ticket_number} - "${potentialDuplicate.title}") is currently in '${potentialDuplicate.status}' status. If this is a separate new issue, please confirm to proceed.`,
+            duplicateComplaint: {
+              id: potentialDuplicate.id,
+              ticket_number: potentialDuplicate.ticket_number,
+              title: potentialDuplicate.title,
+              category_name: potentialDuplicate.category_name,
+              status: potentialDuplicate.status,
+              created_at: potentialDuplicate.created_at
+            }
+          });
+        }
+      }
+
+      // 3. Atomically create complaint, initial pending history, and optional photo attachment
       const createdComplaint = await ComplaintModel.createComplaint({
         studentId,
         categoryId: parseInt(category_id, 10),
@@ -76,6 +104,55 @@ const ComplaintController = {
       return res.status(500).json({
         success: false,
         message: 'An unexpected internal error occurred while lodging the complaint.'
+      });
+    }
+  },
+
+  /**
+   * Pre-check for duplicate active complaints before submission
+   * GET /api/complaints/check-duplicate or /api/v1/complaints/check-duplicate
+   * Access: Student only
+   */
+  async checkDuplicate(req, res, next) {
+    try {
+      const studentId = req.user.id;
+      const { category_id, title, room_number } = req.query;
+
+      if (!category_id) {
+        return res.status(400).json({
+          success: false,
+          message: 'category_id is required.'
+        });
+      }
+
+      const hostelBlock = req.user.hostel_block;
+      const resolvedRoomNumber = (room_number && room_number.trim()) || req.user.room_number;
+
+      const potentialDuplicate = await ComplaintModel.checkPotentialDuplicate({
+        studentId,
+        categoryId: parseInt(category_id, 10),
+        hostelBlock,
+        roomNumber: resolvedRoomNumber,
+        title: title || ''
+      });
+
+      return res.status(200).json({
+        success: true,
+        isDuplicate: Boolean(potentialDuplicate),
+        duplicateComplaint: potentialDuplicate ? {
+          id: potentialDuplicate.id,
+          ticket_number: potentialDuplicate.ticket_number,
+          title: potentialDuplicate.title,
+          category_name: potentialDuplicate.category_name,
+          status: potentialDuplicate.status,
+          created_at: potentialDuplicate.created_at
+        } : null
+      });
+    } catch (error) {
+      console.error('Check Duplicate Complaint Error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'An error occurred while checking for existing complaints.'
       });
     }
   },

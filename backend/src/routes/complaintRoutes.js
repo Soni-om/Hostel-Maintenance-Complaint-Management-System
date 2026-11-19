@@ -40,6 +40,17 @@ router.post(
 );
 
 /**
+ * @route   GET /api/complaints/check-duplicate or /api/v1/complaints/check-duplicate
+ * @desc    Check whether student has an active duplicate complaint before submission
+ * @access  Student only
+ */
+router.get(
+  '/check-duplicate',
+  requireRole('student'),
+  ComplaintController.checkDuplicate
+);
+
+/**
  * @route   GET /api/complaints/mine or /api/v1/complaints/mine
  * @desc    Retrieve personal complaint list with pagination and filters
  * @access  Student only

@@ -70,6 +70,26 @@
       <!-- Error Alert Box -->
       <div id="form-error-alert" class="alert alert-danger" style="display: none;"></div>
 
+      <!-- Duplicate Complaint Warning Alert Box -->
+      <div id="duplicate-warning-banner" class="alert alert-warning" style="display: none; border-left: 4px solid #f59e0b; background: #fffbeb; padding: 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.5rem;">
+        <div style="font-weight: 700; color: #92400e; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 1.25rem;">⚠️</span>
+          <span>Possible Active Complaint Detected</span>
+        </div>
+        <p id="duplicate-warning-text" style="color: #78350f; font-size: var(--font-sm); margin: 0 0 1rem; line-height: 1.5;"></p>
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+          <button type="button" id="btn-confirm-duplicate" class="btn btn-primary btn-sm" style="background: #d97706; border-color: #d97706;">
+            Yes, Submit as Separate Ticket
+          </button>
+          <a id="btn-view-duplicate" href="#" class="btn btn-secondary btn-sm" target="_blank" style="display: inline-flex; align-items: center; gap: 4px;">
+            View Existing Ticket ↗
+          </a>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="dismissDuplicateWarning()">
+            Cancel
+          </button>
+        </div>
+      </div>
+
       <!-- Authenticated Profile Notice -->
       <div style="background: var(--color-bg-muted); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
         <div>
@@ -361,16 +381,33 @@
       descCount.textContent = `${descInput.value.length} / 2000`;
     });
 
+    const dupBanner = document.getElementById('duplicate-warning-banner');
+    const dupText = document.getElementById('duplicate-warning-text');
+    const btnConfirmDup = document.getElementById('btn-confirm-duplicate');
+    const btnViewDup = document.getElementById('btn-view-duplicate');
+    let forceDuplicate = false;
+
+    window.dismissDuplicateWarning = function() {
+      dupBanner.style.display = 'none';
+      forceDuplicate = false;
+    };
+
     // Reset Form for Another Complaint
     window.resetFormForAnother = function() {
       document.getElementById('new-complaint-form').reset();
       clearSelectedPhoto();
+      dismissDuplicateWarning();
       titleCount.textContent = '0 / 150';
       descCount.textContent = '0 / 2000';
       document.getElementById('form-error-alert').style.display = 'none';
       document.getElementById('success-panel').style.display = 'none';
       document.getElementById('form-card').style.display = 'block';
     };
+
+    btnConfirmDup.addEventListener('click', () => {
+      forceDuplicate = true;
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+    });
 
     // Form Submission Handler
     const form = document.getElementById('new-complaint-form');
@@ -420,6 +457,10 @@
       formData.append('title', titleVal);
       formData.append('description', descVal);
 
+      if (forceDuplicate) {
+        formData.append('confirm_duplicate', 'true');
+      }
+
       // Attach photo only if selected
       if (selectedFile) {
         formData.append('photo', selectedFile);
@@ -438,6 +479,7 @@
         if (response.success && response.complaint) {
           const complaint = response.complaint;
           // Switch to Success View
+          dismissDuplicateWarning();
           document.getElementById('form-card').style.display = 'none';
           document.getElementById('success-ticket-number').textContent = complaint.ticket_number || 'HC-CONFIRMED';
           document.getElementById('success-details-link').href = `/pages/student/complaint-details.html?id=${complaint.id}`;
@@ -449,12 +491,29 @@
         }
       } catch (err) {
         console.error('Complaint submission error:', err);
-        const errMsg = err.data?.message || err.message || 'Failed to submit complaint. Please try again.';
-        formAlert.textContent = errMsg;
-        formAlert.style.display = 'block';
-        Utils.showToast(errMsg, 'danger');
+
+        // Handle Potential Duplicate Complaint Warning (HTTP 409)
+        if (err.status === 409 && err.data?.code === 'POTENTIAL_DUPLICATE') {
+          const dup = err.data.duplicateComplaint;
+          dupText.textContent = err.data.message || 'You already have an active complaint in this category. Is this a distinct issue?';
+          if (dup && dup.id) {
+            btnViewDup.href = `/pages/student/complaint-details.html?id=${dup.id}`;
+            btnViewDup.style.display = 'inline-flex';
+          } else {
+            btnViewDup.style.display = 'none';
+          }
+          dupBanner.style.display = 'block';
+          dupBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          Utils.showToast('Possible duplicate active complaint detected.', 'warning');
+        } else {
+          const errMsg = err.data?.message || err.message || 'Failed to submit complaint. Please try again.';
+          formAlert.textContent = errMsg;
+          formAlert.style.display = 'block';
+          Utils.showToast(errMsg, 'danger');
+        }
       } finally {
         isSubmitting = false;
+        forceDuplicate = false;
         submitBtn.disabled = false;
         submitSpinner.style.display = 'none';
         submitText.textContent = 'Submit Complaint';
