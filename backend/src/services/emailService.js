@@ -1,42 +1,40 @@
 /**
  * HostelCare — Institutional Email Notification & Onboarding Service
  * Handles professional welcome email templates, secure single-use password setup tokens,
- * and durable database-backed email outbox processing via Nodemailer.
+ * and durable database-backed email outbox processing via Twilio SendGrid Web API v3,
+ * SMTP Relay (SendGrid/Ethereal/SES), or Mock delivery.
  */
 
 import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import sgMail from '@sendgrid/mail';
 import pool from '../config/db.js';
 import UserModel from '../models/userModel.js';
+import emailConfig, {
+  isSendGridConfigured,
+  isSmtpConfigured,
+  getActiveEmailProvider,
+  getEmailConfig
+} from '../config/emailConfig.js';
 
 const BCRYPT_SALT_ROUNDS = 10;
 const TOKEN_EXPIRY_HOURS = 48;
 
-/**
- * Checks whether outbound SMTP credentials are fully configured in the environment
- * @returns {boolean}
- */
-export function isSmtpConfigured() {
-  const host = process.env.SMTP_HOST;
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-
-  return Boolean(
-    host && host.trim() &&
-    user && user.trim() &&
-    pass && pass.trim() &&
-    host !== 'smtp.example.com' &&
-    user !== 'your_smtp_user'
-  );
-}
+// Re-export configuration functions for caller convenience
+export {
+  isSendGridConfigured,
+  isSmtpConfigured,
+  getActiveEmailProvider,
+  getEmailConfig
+};
 
 /**
  * Creates and returns an active Nodemailer transport instance
+ * @returns {object|null}
  */
 export function getMailTransporter() {
   if (!isSmtpConfigured()) {
-    // Return null or mock transporter for development/testing
     return null;
   }
 
@@ -52,6 +50,120 @@ export function getMailTransporter() {
       pass: process.env.SMTP_PASS.trim()
     }
   });
+}
+
+/**
+ * Dispatches an email directly using the highest priority available provider:
+ * 1. Twilio SendGrid Web API v3 (over HTTPS port 443 — firewall & container safe)
+ * 2. Nodemailer SMTP Relay (e.g. smtp.sendgrid.net, Ethereal, Amazon SES)
+ * 3. Mock Delivery (offline dev/testing logger)
+ *
+ * @param {object} params
+ * @param {string} params.to - Recipient email address
+ * @param {string} [params.recipientName] - Recipient display name
+ * @param {string} params.subject - Email subject line
+ * @param {string} [params.html] - HTML email body
+ * @param {string} [params.text] - Plain text email body
+ * @param {string} [params.fromEmail] - Custom sender email (defaults to config)
+ * @param {string} [params.fromName] - Custom sender display name (defaults to config)
+ * @param {string} [params.replyTo] - Optional reply-to address
+ * @returns {Promise<{ success: boolean, provider: string, messageId: string, statusCode?: number }>}
+ */
+export async function sendEmailDirect({
+  to,
+  recipientName,
+  subject,
+  html,
+  text,
+  fromEmail,
+  fromName,
+  replyTo
+}) {
+  if (!to || typeof to !== 'string' || !to.includes('@')) {
+    throw new Error(`Invalid recipient email address: "${to}"`);
+  }
+  if (!subject || typeof subject !== 'string') {
+    throw new Error('Email subject is required.');
+  }
+
+  const provider = getActiveEmailProvider();
+  const cfg = getEmailConfig();
+
+  // Tier 1: Twilio SendGrid Web API v3 via HTTPS
+  if (provider === 'sendgrid') {
+    const apiKey = process.env.SENDGRID_API_KEY.trim();
+    sgMail.setApiKey(apiKey);
+
+    const senderEmail = (fromEmail || cfg.sendgrid.fromEmail || 'no-reply@hostelcare.edu').trim();
+    const senderName = (fromName || cfg.sendgrid.fromName || 'HostelCare Administration').trim();
+
+    const msg = {
+      to: recipientName ? { email: to.trim(), name: recipientName.trim() } : to.trim(),
+      from: { email: senderEmail, name: senderName },
+      subject: subject.trim(),
+      text: text || '',
+      html: html || text || ''
+    };
+
+    if (replyTo) {
+      msg.replyTo = replyTo.trim();
+    }
+
+    try {
+      const [response] = await sgMail.send(msg);
+      const messageId = response?.headers?.['x-message-id'] || `sg-${Date.now()}`;
+      return {
+        success: true,
+        provider: 'sendgrid',
+        statusCode: response?.statusCode || 202,
+        messageId
+      };
+    } catch (err) {
+      if (err.response?.body?.errors) {
+        const detail = err.response.body.errors.map(e => e.message).join('; ');
+        const error = new Error(`SendGrid API error (${err.code || err.statusCode || 400}): ${detail}`);
+        error.sendGridErrors = err.response.body.errors;
+        error.statusCode = err.code || err.statusCode || 400;
+        throw error;
+      }
+      throw err;
+    }
+  }
+
+  // Tier 2: SMTP Relay fallback
+  if (provider === 'smtp') {
+    const transporter = getMailTransporter();
+    if (!transporter) {
+      throw new Error('SMTP credentials are not fully configured.');
+    }
+
+    const senderEmail = (fromEmail || cfg.smtp.fromEmail || 'no-reply@hostelcare.edu').trim();
+    const senderName = (fromName || cfg.smtp.fromName || 'HostelCare Administration').trim();
+    const fromHeader = `"${senderName}" <${senderEmail}>`;
+
+    const info = await transporter.sendMail({
+      from: fromHeader,
+      to: recipientName ? `"${recipientName.trim()}" <${to.trim()}>` : to.trim(),
+      subject: subject.trim(),
+      html: html || text || '',
+      text: text || '',
+      replyTo: replyTo ? replyTo.trim() : undefined
+    });
+
+    return {
+      success: true,
+      provider: 'smtp',
+      messageId: info?.messageId || `smtp-${Date.now()}`
+    };
+  }
+
+  // Tier 3: Mock Delivery (offline dev/testing mode)
+  console.log(`[EMAIL_SERVICE] (Mock Delivery) Provider: mock | To: ${to} | Subject: "${subject}"`);
+  return {
+    success: true,
+    provider: 'mock',
+    messageId: `mock-${Date.now()}`
+  };
 }
 
 /**
@@ -313,46 +425,46 @@ export async function processEmailOutbox(batchSize = 10) {
     return { processed: 0, sent: 0, failed: 0 };
   }
 
-  const transporter = getMailTransporter();
   let sent = 0;
   let failed = 0;
 
-  const fromName = process.env.MAIL_FROM_NAME || 'HostelCare Administration';
-  const fromAddress = process.env.MAIL_FROM_ADDRESS || 'no-reply@hostelcare.edu';
-  const fromHeader = `"${fromName}" <${fromAddress}>`;
-
   for (const item of rows) {
     try {
-      // Mark as sending
+      // Mark as sending and increment attempt counter
       await pool.query(
         `UPDATE email_outbox SET status = 'sending', attempts = attempts + 1 WHERE id = ?`,
         [item.id]
       );
 
-      if (transporter) {
-        // Send via live configured SMTP
-        await transporter.sendMail({
-          from: fromHeader,
-          to: item.recipient_email,
-          subject: item.subject,
-          html: item.body_html,
-          text: item.body_text
-        });
-      } else {
-        // Mock / local development mode: simulate successful delivery
-        console.log(`[EMAIL_SERVICE] (Mock Delivery) Dispatched welcome email to ${item.recipient_email} (${item.subject})`);
-      }
+      // Dispatch via unified multi-tier provider (SendGrid API -> SMTP -> Mock)
+      await sendEmailDirect({
+        to: item.recipient_email,
+        recipientName: item.recipient_name,
+        subject: item.subject,
+        html: item.body_html,
+        text: item.body_text
+      });
 
+      // Mark as sent successfully
       await pool.query(
-        `UPDATE email_outbox SET status = 'sent', sent_at = NOW() WHERE id = ?`,
+        `UPDATE email_outbox SET status = 'sent', sent_at = NOW(), last_error = NULL WHERE id = ?`,
         [item.id]
       );
       sent++;
     } catch (err) {
-      console.error(`[EMAIL_SERVICE] Delivery error for outbox #${item.id}:`, err.message);
+      let errorMsg = err.message;
+      if (err.sendGridErrors && Array.isArray(err.sendGridErrors)) {
+        errorMsg = `SendGrid API Error: ${err.sendGridErrors.map(e => e.message).join('; ')}`;
+      }
+
+      console.error(`[EMAIL_SERVICE] Delivery error for outbox #${item.id}:`, errorMsg);
+
+      const nextAttempts = item.attempts + 1;
+      const nextStatus = nextAttempts >= item.max_attempts ? 'failed' : 'queued';
+
       await pool.query(
-        `UPDATE email_outbox SET status = 'queued', last_error = ? WHERE id = ?`,
-        [err.message, item.id]
+        `UPDATE email_outbox SET status = ?, last_error = ? WHERE id = ?`,
+        [nextStatus, errorMsg, item.id]
       );
       failed++;
     }
@@ -362,7 +474,12 @@ export async function processEmailOutbox(batchSize = 10) {
 }
 
 export default {
+  isSendGridConfigured,
   isSmtpConfigured,
+  getActiveEmailProvider,
+  getEmailConfig,
+  getMailTransporter,
+  sendEmailDirect,
   createPasswordSetupToken,
   verifySetupToken,
   consumeSetupToken,

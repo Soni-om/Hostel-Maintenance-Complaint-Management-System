@@ -62,8 +62,24 @@ export const resendInviteLimiter = rateLimit({
   )
 });
 
+/**
+ * Rate Limiter: Administrator Test Email Dispatch
+ * POST /api/v1/admin/email/test
+ * Default: 10 dispatches per 15 minutes per admin IP
+ */
+export const testEmailLimiter = rateLimit({
+  windowMs: parseInt(process.env.RATE_LIMIT_TEST_EMAIL_WINDOW_MS, 10) || 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_TEST_EMAIL_MAX, 10) || 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler(
+    'Too many test email requests. Please wait a few minutes before sending another test email.'
+  )
+});
+
 export default {
   verifyTokenLimiter,
   setupPasswordLimiter,
-  resendInviteLimiter
+  resendInviteLimiter,
+  testEmailLimiter
 };

@@ -6,6 +6,7 @@
 
 import pool from '../config/db.js';
 import bulkImportService from '../services/bulkImportService.js';
+import emailService, { getEmailConfig, getActiveEmailProvider } from '../services/emailService.js';
 
 const AdminController = {
   /**
@@ -336,6 +337,115 @@ const AdminController = {
       return res.status(500).json({
         success: false,
         message: 'Failed to generate error report CSV.'
+      });
+    }
+  },
+
+  /**
+   * Diagnostic: Retrieve Email Infrastructure Status & Outbox Metrics
+   * GET /api/v1/admin/email/status
+   * Access: Admin only
+   */
+  async getEmailStatus(req, res) {
+    try {
+      const config = getEmailConfig();
+      const activeProvider = getActiveEmailProvider();
+
+      const [outboxRows] = await pool.query(`
+        SELECT 
+          COUNT(*) AS total,
+          SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) AS queued,
+          SUM(CASE WHEN status = 'sending' THEN 1 ELSE 0 END) AS sending,
+          SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) AS sent,
+          SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
+        FROM email_outbox
+      `);
+
+      const [recentItems] = await pool.query(`
+        SELECT id, recipient_email, recipient_name, email_type, subject, status, attempts, last_error, created_at, sent_at
+        FROM email_outbox
+        ORDER BY id DESC
+        LIMIT 5
+      `);
+
+      return res.status(200).json({
+        success: true,
+        activeProvider,
+        configuration: config,
+        outbox: {
+          total: Number(outboxRows[0]?.total || 0),
+          queued: Number(outboxRows[0]?.queued || 0),
+          sending: Number(outboxRows[0]?.sending || 0),
+          sent: Number(outboxRows[0]?.sent || 0),
+          failed: Number(outboxRows[0]?.failed || 0),
+          recent: recentItems
+        }
+      });
+    } catch (error) {
+      console.error('Get Email Status Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to retrieve email infrastructure status.'
+      });
+    }
+  },
+
+  /**
+   * Diagnostic: Dispatch Live/Mock Test Email to Specified Address
+   * POST /api/v1/admin/email/test
+   * Access: Admin only (rate limited)
+   */
+  async sendTestEmail(req, res) {
+    try {
+      const { recipientEmail, recipientName } = req.body || {};
+
+      if (!recipientEmail || typeof recipientEmail !== 'string' || !recipientEmail.includes('@')) {
+        return res.status(400).json({
+          success: false,
+          message: 'A valid recipient email address is required.'
+        });
+      }
+
+      const activeProvider = getActiveEmailProvider();
+      const testTimestamp = new Date().toISOString();
+      const targetName = recipientName || 'HostelCare Administrator';
+
+      const subject = `HostelCare Email Test [${activeProvider.toUpperCase()}] — ${testTimestamp}`;
+      const html = `
+        <div style="font-family: sans-serif; max-width: 500px; padding: 20px; border: 1px solid #E2E8F0; border-radius: 8px;">
+          <h2 style="color: #163B70; margin-top: 0;">HostelCare Email Integration Test</h2>
+          <p>Hello <strong>${targetName}</strong>,</p>
+          <p>This is a verified test email sent from the HostelCare notification infrastructure.</p>
+          <ul>
+            <li><strong>Active Provider:</strong> ${activeProvider}</li>
+            <li><strong>Timestamp:</strong> ${testTimestamp}</li>
+            <li><strong>Recipient:</strong> ${recipientEmail}</li>
+          </ul>
+          <p style="color: #64748B; font-size: 12px; margin-bottom: 0;">HostelCare Automated Notification Diagnostic</p>
+        </div>
+      `;
+      const text = `HostelCare Email Integration Test\n\nActive Provider: ${activeProvider}\nTimestamp: ${testTimestamp}\nRecipient: ${recipientEmail}`;
+
+      const deliveryResult = await emailService.sendEmailDirect({
+        to: recipientEmail.trim(),
+        recipientName: targetName.trim(),
+        subject,
+        html,
+        text
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: `Test email successfully dispatched via ${activeProvider}.`,
+        provider: activeProvider,
+        delivery: deliveryResult
+      });
+    } catch (error) {
+      console.error('Send Test Email Error:', error.message);
+      return res.status(error.statusCode || 500).json({
+        success: false,
+        message: error.message || 'Failed to dispatch test email.',
+        details: error.sendGridErrors || null
       });
     }
   }

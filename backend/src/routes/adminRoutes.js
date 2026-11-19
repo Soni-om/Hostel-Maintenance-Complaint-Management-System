@@ -11,7 +11,7 @@ import UserController from '../controllers/userController.js';
 import CategoryController from '../controllers/categoryController.js';
 import StaffController from '../controllers/staffController.js';
 import { uploadSingleImportFile } from '../middleware/uploadMiddleware.js';
-import { resendInviteLimiter } from '../middleware/rateLimitMiddleware.js';
+import { resendInviteLimiter, testEmailLimiter } from '../middleware/rateLimitMiddleware.js';
 import {
   validateUserProvisioningRules,
   validateUserStatusRules,
@@ -45,6 +45,10 @@ router.get('/import/template', AdminController.downloadImportTemplate);
 router.post('/import/preview', uploadSingleImportFile, AdminController.previewBulkImport);
 router.post('/import/confirm', AdminController.confirmBulkImport);
 router.post('/import/error-report', AdminController.downloadImportErrors);
+
+// Email Infrastructure Diagnostics & Testing Sub-Resource
+router.get('/email/status', AdminController.getEmailStatus);
+router.post('/email/test', testEmailLimiter, AdminController.sendTestEmail);
 
 // Category Management Sub-Resource
 router.get('/categories', CategoryController.getAllCategories);
