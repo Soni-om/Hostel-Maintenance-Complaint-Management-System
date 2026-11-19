@@ -259,8 +259,9 @@ const AdminController = {
       });
     } catch (error) {
       console.error('Preview Bulk Import Error:', error.message);
-      return res.status(400).json({
+      return res.status(error.statusCode || 400).json({
         success: false,
+        code: error.code || 'INVALID_IMPORT_FILE',
         message: error.message || 'Failed to parse and validate import spreadsheet.'
       });
     }
@@ -301,6 +302,13 @@ const AdminController = {
         ...result
       });
     } catch (error) {
+      if (error.statusCode) {
+        return res.status(error.statusCode).json({
+          success: false,
+          code: error.code || 'VALIDATION_ERROR',
+          message: error.message
+        });
+      }
       console.error('Confirm Bulk Import Error:', error.message);
       return res.status(500).json({
         success: false,

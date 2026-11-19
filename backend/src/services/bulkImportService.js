@@ -17,6 +17,17 @@ const NAME_REGEX = /^[a-zA-Z\s\.\-']{2,100}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^[0-9+\-\s()]{7,20}$/;
 
+export const DEFAULT_MAX_IMPORT_ROWS = 1000;
+
+/**
+ * Returns configurable maximum allowed rows per bulk import batch
+ * @returns {number}
+ */
+export function getMaxImportRows() {
+  const envVal = parseInt(process.env.BULK_IMPORT_MAX_ROWS, 10);
+  return !isNaN(envVal) && envVal > 0 ? envVal : DEFAULT_MAX_IMPORT_ROWS;
+}
+
 /**
  * Escapes values against CSV / Excel Formula Injection (DDE injection)
  * Any value starting with =, +, -, @, \t, or \r is prefixed with a single quote.
@@ -210,7 +221,19 @@ export async function parseAndValidateImportFile(buffer, filename, role) {
   }
 
   if (rawRows.length < 2) {
-    throw new Error('Spreadsheet must contain at least a header row and at least one data row.');
+    const error = new Error('Spreadsheet must contain at least a header row and at least one data row.');
+    error.statusCode = 400;
+    error.code = 'EMPTY_IMPORT_SPREADSHEET';
+    throw error;
+  }
+
+  const maxRows = getMaxImportRows();
+  const dataRowCount = rawRows.length - 1;
+  if (dataRowCount > maxRows) {
+    const error = new Error(`Import exceeds maximum allowed limit of ${maxRows.toLocaleString()} data rows. Found ${dataRowCount.toLocaleString()} rows. Please divide your file into smaller batches.`);
+    error.statusCode = 400;
+    error.code = 'BULK_IMPORT_LIMIT_EXCEEDED';
+    throw error;
   }
 
   // 1. Map Header Indices
@@ -404,6 +427,14 @@ export async function parseAndValidateImportFile(buffer, filename, role) {
 export async function executeBulkImport({ adminId, role, filename, rows }) {
   const isStudent = role === 'student';
   const validRows = (rows || []).filter(r => r.isValid);
+
+  const maxRows = getMaxImportRows();
+  if (validRows.length > maxRows) {
+    const error = new Error(`Import exceeds maximum allowed limit of ${maxRows.toLocaleString()} data rows. Attempted to import ${validRows.length.toLocaleString()} valid rows. Please divide into smaller batches.`);
+    error.statusCode = 400;
+    error.code = 'BULK_IMPORT_LIMIT_EXCEEDED';
+    throw error;
+  }
 
   let successCount = 0;
   let failureCount = 0;
