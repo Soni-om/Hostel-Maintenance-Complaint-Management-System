@@ -57,8 +57,50 @@ export const uploadSinglePhoto = (req, res, next) => {
   });
 };
 
+const PROFILE_MAX_FILE_SIZE = 2 * 1024 * 1024; // 2 MB cap for profile avatars
+
+const profileUpload = multer({
+  storage: memoryStorage,
+  limits: {
+    fileSize: PROFILE_MAX_FILE_SIZE,
+    files: 1,
+    fields: 10,
+    fieldSize: 512 * 1024,
+    parts: 15
+  },
+  fileFilter
+});
+
+/**
+ * Middleware: uploadSingleProfilePhoto
+ * Handles profile photo upload on field 'photo' or 'avatar' (max 2MB)
+ */
+export const uploadSingleProfilePhoto = (req, res, next) => {
+  const handler = profileUpload.fields([
+    { name: 'photo', maxCount: 1 },
+    { name: 'avatar', maxCount: 1 }
+  ]);
+
+  handler(req, res, (err) => {
+    if (err) {
+      return next(err);
+    }
+    // Normalize req.file from either 'photo' or 'avatar' field
+    if (req.files) {
+      if (req.files.photo && req.files.photo[0]) {
+        req.file = req.files.photo[0];
+      } else if (req.files.avatar && req.files.avatar[0]) {
+        req.file = req.files.avatar[0];
+      }
+    }
+    next();
+  });
+};
+
 export default {
   uploadSinglePhoto,
+  uploadSingleProfilePhoto,
   MAX_FILE_SIZE,
+  PROFILE_MAX_FILE_SIZE,
   ALLOWED_MIME_TYPES
 };

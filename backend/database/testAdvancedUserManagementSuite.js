@@ -187,6 +187,107 @@ export async function runAdvancedUserManagementTests() {
     assert(genericMsg === 'Invalid email/username or password.', 'T11', 'Enumeration defense: Controller uses uniform generic message for unknown user and bad password');
   }
 
+  // ========================================================================
+  // SECTION 3: DEFAULT AVATAR GENERATION (FEATURE 2)
+  // ========================================================================
+  console.log('\n--- SECTION 3: DEFAULT AVATAR & INITIALS ENGINE TESTS ---');
+
+  // T12: Initials extraction
+  assert(generateInitials('Om Soni') === 'OS', 'T12a', 'Initials for "Om Soni" is "OS"');
+  assert(generateInitials('Rahul') === 'RA', 'T12b', 'Initials for single name "Rahul" is "RA"');
+  assert(generateInitials('Chief Warden Sharma') === 'CS', 'T12c', 'Initials for multi-word title is first and last initial "CS"');
+  assert(generateInitials('') === 'U', 'T12d', 'Empty name falls back gracefully to "U"');
+
+  // T13: SVG Avatar generation
+  {
+    const svgStudent = generateSvgAvatar({ name: 'Om Soni', role: 'student', size: 100 });
+    assert(svgStudent.includes('<svg') && svgStudent.includes('OS') && svgStudent.includes('#1e40af'), 'T13a', 'Student SVG avatar contains initials OS and institutional blue palette');
+    
+    const svgStaff = generateSvgAvatar({ name: 'Rajesh Kumar', role: 'staff', size: 100 });
+    assert(svgStaff.includes('<svg') && svgStaff.includes('RK') && svgStaff.includes('#065f46'), 'T13b', 'Staff SVG avatar contains initials RK and institutional emerald palette');
+
+    const svgAdmin = generateSvgAvatar({ name: 'Chief Warden', role: 'admin', size: 100 });
+    assert(svgAdmin.includes('<svg') && svgAdmin.includes('CW') && svgAdmin.includes('#3730a3'), 'T13c', 'Admin SVG avatar contains initials CW and institutional indigo palette');
+  }
+
+  // T14: Data URI compliance
+  {
+    const dataUri = getAvatarDataUri({ name: 'Priya Verma', role: 'student', size: 64 });
+    assert(dataUri.startsWith('data:image/svg+xml;utf8,'), 'T14', 'Avatar data URI conforms to RFC 2397 SVG format');
+  }
+
+  // T15: resolveUserAvatar fallback behavior
+  {
+    const userWithPhoto = { name: 'Om Soni', role: 'student', profile_image_url: 'https://res.cloudinary.com/test/photo.jpg' };
+    assert(resolveUserAvatar(userWithPhoto) === 'https://res.cloudinary.com/test/photo.jpg', 'T15a', 'resolveUserAvatar returns custom Cloudinary URL when present');
+
+    const userWithoutPhoto = { name: 'Om Soni', role: 'student', profile_image_url: null };
+    const resolved = resolveUserAvatar(userWithoutPhoto);
+    assert(resolved.startsWith('data:image/svg+xml;utf8,'), 'T15b', 'resolveUserAvatar returns deterministic SVG Data URI when custom photo is null');
+  }
+
+  // ========================================================================
+  // SECTION 4: PROFILE PHOTO & CLOUDINARY LIFECYCLE (FEATURES 4 & 5)
+  // ========================================================================
+  console.log('\n--- SECTION 4: PROFILE PHOTO VALIDATION & CLOUDINARY LIFECYCLE TESTS ---');
+
+  // T16: Profile photo processing with valid image
+  {
+    const { validateAndProcessProfilePhoto } = await import('../src/utils/fileStorage.js');
+    // Minimal genuine 1x1 JPEG buffer
+    const minimalJpeg = Buffer.from([
+      0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
+      0x01, 0x01, 0x00, 0x48, 0x00, 0x48, 0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43,
+      0x00, 0x08, 0x06, 0x06, 0x07, 0x06, 0x05, 0x08, 0x07, 0x07, 0x07, 0x09,
+      0x09, 0x08, 0x0A, 0x0C, 0x14, 0x0D, 0x0C, 0x0B, 0x0B, 0x0C, 0x19, 0x12,
+      0x13, 0x0F, 0x14, 0x1D, 0x1A, 0x1F, 0x1E, 0x1D, 0x1A, 0x1C, 0x1C, 0x20,
+      0x24, 0x2E, 0x27, 0x20, 0x22, 0x2C, 0x23, 0x1C, 0x1C, 0x28, 0x37, 0x29,
+      0x2C, 0x30, 0x31, 0x34, 0x34, 0x34, 0x1F, 0x27, 0x39, 0x3D, 0x38, 0x32,
+      0x3C, 0x2E, 0x33, 0x34, 0x32, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01,
+      0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xC4, 0x00, 0x1F, 0x00, 0x00,
+      0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+      0x09, 0x0A, 0x0B, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F,
+      0x00, 0x7F, 0x00, 0xFF, 0xD9
+    ]);
+
+    try {
+      const processed = await validateAndProcessProfilePhoto(minimalJpeg);
+      assert(processed.width === 400 && processed.height === 400, 'T16', 'Profile photo re-encoding crops & scales to 400x400 square');
+    } catch (e) {
+      assert(false, 'T16', 'Profile photo processing failed', e.message);
+    }
+  }
+
+  // T17: Non-image rejection (text/executable)
+  {
+    const { validateAndProcessProfilePhoto } = await import('../src/utils/fileStorage.js');
+    const fakeBuffer = Buffer.from('<script>alert("xss")</script>');
+    let rejected = false;
+    try {
+      await validateAndProcessProfilePhoto(fakeBuffer);
+    } catch (err) {
+      rejected = err.code === 'INVALID_IMAGE_SIGNATURE';
+    }
+    assert(rejected, 'T17', 'Non-image buffer strictly rejected with INVALID_IMAGE_SIGNATURE');
+  }
+
+  // T18: Cloudinary configuration fail-safe (No silent local fallback)
+  {
+    const { isCloudinaryConfigured } = await import('../src/utils/cloudinary.js');
+    const prevCloud = process.env.CLOUDINARY_CLOUD_NAME;
+    process.env.CLOUDINARY_CLOUD_NAME = '';
+    const configured = isCloudinaryConfigured();
+    process.env.CLOUDINARY_CLOUD_NAME = prevCloud;
+    assert(!configured, 'T18', 'isCloudinaryConfigured correctly reports unconfigured when credentials missing');
+  }
+
+  // T19: Durable cleanup queue module
+  {
+    const { enqueueCleanupJob, processPendingCleanupJobs } = await import('../src/utils/cloudinaryLifecycle.js');
+    assert(typeof enqueueCleanupJob === 'function' && typeof processPendingCleanupJobs === 'function', 'T19', 'Cloudinary durable lifecycle queue exports enqueue and processor');
+  }
+
   console.log('\n========================================================================');
   console.log(`  ADVANCED USER MANAGEMENT TEST SUMMARY: ${passed} PASSED, ${failed} FAILED`);
   console.log('========================================================================\n');

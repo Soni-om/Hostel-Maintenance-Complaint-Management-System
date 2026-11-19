@@ -6,6 +6,10 @@
 
 import bcrypt from 'bcryptjs';
 import UserModel from '../models/userModel.js';
+import { isCloudinaryConfigured, uploadImageBufferToCloudinary } from '../utils/cloudinary.js';
+import { enqueueCleanupJob } from '../utils/cloudinaryLifecycle.js';
+import { validateAndProcessProfilePhoto } from '../utils/fileStorage.js';
+import { resolveUserAvatar } from '../utils/avatarGenerator.js';
 
 const BCRYPT_SALT_ROUNDS = 10;
 
@@ -350,6 +354,181 @@ const UserController = {
       return res.status(500).json({
         success: false,
         message: 'An unexpected internal error occurred while updating user account.'
+      });
+    }
+  },
+
+  /**
+   * Get Current Authenticated User Profile
+   * GET /api/v1/users/profile
+   * Access: Authenticated (Student, Staff, Admin)
+   */
+  async getProfile(req, res) {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({
+          success: false,
+          message: 'Authentication required.'
+        });
+      }
+
+      const user = await UserModel.findById(req.user.id);
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'User profile not found.'
+        });
+      }
+
+      const avatarUrl = resolveUserAvatar(user);
+
+      return res.status(200).json({
+        success: true,
+        user: {
+          ...user,
+          avatar_url: avatarUrl
+        }
+      });
+    } catch (error) {
+      console.error('Get Profile Controller Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'An unexpected internal error occurred while retrieving user profile.'
+      });
+    }
+  },
+
+  /**
+   * Upload / Replace User Profile Photo (Cloudinary)
+   * POST /api/v1/users/profile/photo
+   * Access: Authenticated (Student, Staff, Admin)
+   */
+  async uploadProfilePhoto(req, res) {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({
+          success: false,
+          message: 'Authentication required.'
+        });
+      }
+
+      if (!req.file || !req.file.buffer) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please select an image file to upload as your profile photo.'
+        });
+      }
+
+      // Strict requirement: Never silently save to local disk if Cloudinary is not configured
+      if (!isCloudinaryConfigured()) {
+        return res.status(503).json({
+          success: false,
+          code: 'CLOUDINARY_NOT_CONFIGURED',
+          message: 'Cloudinary storage service is not configured. Profile photo upload is unavailable.'
+        });
+      }
+
+      // 1. Validate magic bytes, strip EXIF metadata, resize to 400x400 square avatar
+      const { processedBuffer, format } = await validateAndProcessProfilePhoto(req.file.buffer);
+
+      // 2. Fetch current user to inspect existing Cloudinary asset
+      const currentUser = await UserModel.findById(req.user.id);
+      const oldPublicId = currentUser?.profile_image_public_id;
+
+      // 3. Upload re-encoded image buffer to Cloudinary folder
+      const publicId = `user_${req.user.id}_${Date.now()}`;
+      const uploadResult = await uploadImageBufferToCloudinary(processedBuffer, {
+        folder: 'hostelcare/profile-photos',
+        public_id: publicId,
+        tag: 'profile-photo'
+      });
+
+      // 4. Update user record in MySQL
+      const updatedUser = await UserModel.updateUser(req.user.id, {
+        profile_image_url: uploadResult.secure_url,
+        profile_image_public_id: uploadResult.public_id,
+        profile_image_format: uploadResult.format || 'webp'
+      });
+
+      // 5. Asynchronously enqueue old Cloudinary image for durable deletion
+      if (oldPublicId && oldPublicId !== uploadResult.public_id) {
+        await enqueueCleanupJob(oldPublicId, 'profile_photo_replacement');
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Profile photo updated successfully.',
+        user: {
+          ...updatedUser,
+          avatar_url: uploadResult.secure_url
+        }
+      });
+    } catch (error) {
+      if (error.statusCode) {
+        return res.status(error.statusCode).json({
+          success: false,
+          message: error.message
+        });
+      }
+      console.error('Upload Profile Photo Controller Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'An unexpected internal error occurred while uploading profile photo.'
+      });
+    }
+  },
+
+  /**
+   * Delete Custom Profile Photo (Reset to Default SVG Avatar)
+   * DELETE /api/v1/users/profile/photo
+   * Access: Authenticated (Student, Staff, Admin)
+   */
+  async deleteProfilePhoto(req, res) {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({
+          success: false,
+          message: 'Authentication required.'
+        });
+      }
+
+      const currentUser = await UserModel.findById(req.user.id);
+      if (!currentUser) {
+        return res.status(404).json({
+          success: false,
+          message: 'User account not found.'
+        });
+      }
+
+      const oldPublicId = currentUser.profile_image_public_id;
+
+      // 1. Reset profile image fields in MySQL
+      const updatedUser = await UserModel.updateUser(req.user.id, {
+        profile_image_url: null,
+        profile_image_public_id: null,
+        profile_image_format: null
+      });
+
+      // 2. Enqueue asset for durable background deletion
+      if (oldPublicId) {
+        await enqueueCleanupJob(oldPublicId, 'profile_photo_removal');
+      }
+
+      const defaultAvatar = resolveUserAvatar(updatedUser);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Profile photo removed. Default avatar restored.',
+        user: {
+          ...updatedUser,
+          avatar_url: defaultAvatar
+        }
+      });
+    } catch (error) {
+      console.error('Delete Profile Photo Controller Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'An unexpected internal error occurred while deleting profile photo.'
       });
     }
   }

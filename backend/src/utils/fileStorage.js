@@ -195,6 +195,47 @@ export function generateRandomFilename(extension) {
   return `complaint-${timestamp}-${randomHex}${extension}`;
 }
 
+/**
+ * Validates, strips EXIF metadata, resizes to square avatar, and re-encodes profile photos
+ * @param {Buffer} buffer Raw image buffer
+ * @returns {Promise<{ processedBuffer: Buffer, mimeType: string, extension: string, sizeBytes: number, width: number, height: number }>}
+ */
+export async function validateAndProcessProfilePhoto(buffer) {
+  if (!buffer || buffer.length === 0) {
+    const error = new Error('Empty file received.');
+    error.statusCode = 400;
+    error.code = 'EMPTY_FILE';
+    throw error;
+  }
+
+  // 1. Verify file signature (magic bytes)
+  const detectedMime = detectMagicBytes(buffer);
+  if (!detectedMime) {
+    const error = new Error('File signature verification failed. Only genuine JPEG, PNG, and WEBP images are permitted.');
+    error.statusCode = 415;
+    error.code = 'INVALID_IMAGE_SIGNATURE';
+    throw error;
+  }
+
+  // 2. Decode, auto-orient, strip metadata, crop square, resize to 400x400
+  const sharpInstance = sharp(buffer)
+    .rotate()
+    .resize(400, 400, { fit: 'cover', position: 'center' });
+
+  const processedBuffer = await sharpInstance
+    .webp({ quality: 85 })
+    .toBuffer();
+
+  return {
+    processedBuffer,
+    mimeType: 'image/webp',
+    extension: '.webp',
+    sizeBytes: processedBuffer.length,
+    width: 400,
+    height: 400
+  };
+}
+
 export default {
   UPLOAD_ROOT,
   COMPLAINTS_UPLOAD_DIR,
@@ -202,5 +243,6 @@ export default {
   resolveSafeStoragePath,
   detectMagicBytes,
   validateAndProcessImage,
+  validateAndProcessProfilePhoto,
   generateRandomFilename
 };

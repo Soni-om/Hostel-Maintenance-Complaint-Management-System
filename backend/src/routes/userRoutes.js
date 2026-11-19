@@ -7,6 +7,7 @@
 import { Router } from 'express';
 import UserController from '../controllers/userController.js';
 import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
+import { uploadSingleProfilePhoto } from '../middleware/uploadMiddleware.js';
 import {
   validateUserProvisioningRules,
   validateUserStatusRules,
@@ -15,8 +16,29 @@ import {
 
 const router = Router();
 
-// Enforce authentication on all user administration routes
+// Enforce authentication on all user routes
 router.use(requireAuth);
+
+/**
+ * @route   GET /api/users/profile or /api/v1/users/profile
+ * @desc    Get current authenticated user profile
+ * @access  Authenticated (Student, Staff, Admin)
+ */
+router.get('/profile', UserController.getProfile);
+
+/**
+ * @route   POST /api/users/profile/photo or /api/v1/users/profile/photo
+ * @desc    Upload / replace current user's profile photo via Cloudinary
+ * @access  Authenticated (Student, Staff, Admin)
+ */
+router.post('/profile/photo', uploadSingleProfilePhoto, UserController.uploadProfilePhoto);
+
+/**
+ * @route   DELETE /api/users/profile/photo or /api/v1/users/profile/photo
+ * @desc    Delete custom profile photo and reset to default avatar
+ * @access  Authenticated (Student, Staff, Admin)
+ */
+router.delete('/profile/photo', UserController.deleteProfilePhoto);
 
 /**
  * @route   POST /api/users or /api/v1/users
