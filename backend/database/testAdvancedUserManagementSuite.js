@@ -288,6 +288,228 @@ export async function runAdvancedUserManagementTests() {
     assert(typeof enqueueCleanupJob === 'function' && typeof processPendingCleanupJobs === 'function', 'T19', 'Cloudinary durable lifecycle queue exports enqueue and processor');
   }
 
+  // ========================================================================
+  // SECTION 5: EMAIL ONBOARDING, TOKEN SECURITY & OUTBOX (FEATURE 6 & 7)
+  // ========================================================================
+  console.log('\n--- SECTION 5: EMAIL ONBOARDING, TOKENS & OUTBOX TESTS ---');
+
+  // T20: Branded welcome email template renderer
+  {
+    const { renderWelcomeEmail } = await import('../src/services/emailService.js');
+    const emailData = renderWelcomeEmail({
+      name: 'Rahul Sharma',
+      email: 'rahul.cs23@hostelcare.edu',
+      username: 'student.rahul001',
+      role: 'student',
+      setupUrl: 'https://hostelcare.edu/pages/auth/setup-password.html?token=abc123mock'
+    });
+
+    assert(
+      emailData.subject.includes('Student Resident Account Is Ready') &&
+      emailData.html.includes('student.rahul001') &&
+      emailData.html.includes('https://hostelcare.edu/pages/auth/setup-password.html?token=abc123mock') &&
+      !emailData.html.includes('Initial Password:') && // Strictly NO plaintext passwords in welcome emails
+      emailData.text.includes('Welcome to HostelCare, Rahul Sharma!'),
+      'T20',
+      'renderWelcomeEmail generates role-branded template with setup link and zero plaintext passwords'
+    );
+  }
+
+  // T21: Staff role email branding
+  {
+    const { renderWelcomeEmail } = await import('../src/services/emailService.js');
+    const emailData = renderWelcomeEmail({
+      name: 'Rajesh Kumar',
+      email: 'rajesh.electrician@hostelcare.edu',
+      username: 'staff.rajesh001',
+      role: 'staff',
+      setupUrl: 'https://hostelcare.edu/pages/auth/setup-password.html?token=staffmock123'
+    });
+
+    assert(
+      emailData.subject.includes('Hostel Maintenance Staff Account Is Ready') &&
+      emailData.html.includes('#065F46'), // Staff emerald badge
+      'T21',
+      'renderWelcomeEmail formats staff-specific institutional emerald palette'
+    );
+  }
+
+  // T22: SMTP configuration detector
+  {
+    const { isSmtpConfigured } = await import('../src/services/emailService.js');
+    const configured = isSmtpConfigured();
+    assert(typeof configured === 'boolean', 'T22', 'isSmtpConfigured cleanly returns boolean');
+  }
+
+  // T23: Token verification with malformed input
+  {
+    const { verifySetupToken } = await import('../src/services/emailService.js');
+    const emptyRes = await verifySetupToken('');
+    const shortRes = await verifySetupToken('short_token');
+    const nullRes = await verifySetupToken(null);
+
+    assert(!emptyRes.valid && !shortRes.valid && !nullRes.valid, 'T23', 'verifySetupToken strictly rejects empty, null, or malformed tokens');
+  }
+
+  // T24: Token verification with non-existent 64-character token
+  {
+    const { verifySetupToken } = await import('../src/services/emailService.js');
+    const pool = (await import('../src/config/db.js')).default;
+    const originalQuery = pool.query;
+    pool.query = async () => [[]]; // Return empty result set (no matching token)
+
+    try {
+      const fakeToken = crypto.randomBytes(32).toString('hex');
+      const result = await verifySetupToken(fakeToken);
+      assert(result.valid === false, 'T24', 'verifySetupToken returns valid: false for unknown token');
+    } finally {
+      pool.query = originalQuery;
+    }
+  }
+
+  // ========================================================================
+  // SECTION 6: SPREADSHEET BULK USER IMPORT & SECURITY (FEATURE 8)
+  // ========================================================================
+  console.log('\n--- SECTION 6: BULK SPREADSHEET IMPORT & DATA INTEGRITY TESTS ---');
+
+  // T25: Formula injection sanitization (DDE prevention)
+  {
+    const { sanitizeCellFormula } = await import('../src/services/bulkImportService.js');
+    assert(sanitizeCellFormula('=cmd|"/c calc"!A0') === '\'=cmd|"/c calc"!A0', 'T25a', 'Formula starting with = is prefixed with single quote');
+    assert(sanitizeCellFormula('+1234') === '\'+1234', 'T25b', 'Formula starting with + is prefixed with single quote');
+    assert(sanitizeCellFormula('@SUM(A1:A5)') === '\'@SUM(A1:A5)', 'T25c', 'Formula starting with @ is prefixed with single quote');
+    assert(sanitizeCellFormula('Normal Student Name') === 'Normal Student Name', 'T25d', 'Benign text preserved unaltered');
+  }
+
+  // T26: Student template generator creates valid XLSX buffer with columns
+  {
+    const { generateTemplate } = await import('../src/services/bulkImportService.js');
+    const ExcelJS = (await import('exceljs')).default;
+
+    const buffer = await generateTemplate('student');
+    assert(Buffer.isBuffer(buffer) && buffer.length > 1000, 'T26a', 'generateTemplate generates non-empty XLSX buffer');
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer);
+    const sheet = wb.worksheets[0];
+    assert(sheet.name.includes('Student'), 'T26b', 'Template worksheet is appropriately titled for students');
+    const headers = sheet.getRow(1).values;
+    assert(headers.includes('Full Name *') && headers.includes('Room Number *'), 'T26c', 'Student template includes mandatory Full Name and Room Number headers');
+  }
+
+  // T27: Staff template generator creates valid XLSX buffer with staff columns
+  {
+    const { generateTemplate } = await import('../src/services/bulkImportService.js');
+    const ExcelJS = (await import('exceljs')).default;
+
+    const buffer = await generateTemplate('staff');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer);
+    const sheet = wb.worksheets[0];
+    const headers = sheet.getRow(1).values;
+    assert(headers.includes('Staff Designation *') && !headers.includes('Room Number *'), 'T27', 'Staff template includes Staff Designation and excludes Room Number');
+  }
+
+  // T28: CSV parser and validator parses valid student rows
+  {
+    const { parseAndValidateImportFile } = await import('../src/services/bulkImportService.js');
+    const csvContent = [
+      'Full Name *,Official Email *,Username (Optional),Contact Phone,Hostel Block *,Room Number *',
+      'Aarav Sharma,aarav.cs23@hostelcare.edu,student.aarav001,9876543210,Block A,101',
+      'Diya Patel,diya.it24@hostelcare.edu,,9876543211,Block B,202'
+    ].join('\r\n');
+
+    const result = await parseAndValidateImportFile(Buffer.from(csvContent, 'utf-8'), 'students.csv', 'student');
+    assert(result.summary.totalRows === 2 && result.summary.validRows === 2, 'T28', 'CSV parser successfully validates 2 clean student rows');
+  }
+
+  // T29: Intra-file duplicate email detection
+  {
+    const { parseAndValidateImportFile } = await import('../src/services/bulkImportService.js');
+    const csvDuplicateEmails = [
+      'Full Name,Email,Block,Room',
+      'Student One,duplicate@hostelcare.edu,Block A,101',
+      'Student Two,duplicate@hostelcare.edu,Block A,102'
+    ].join('\r\n');
+
+    const result = await parseAndValidateImportFile(Buffer.from(csvDuplicateEmails, 'utf-8'), 'duplicates.csv', 'student');
+    assert(result.summary.invalidRows >= 1 && result.rows[1].errors.some(e => e.includes('Duplicate email')), 'T29', 'Intra-file duplicate email detected and row marked invalid');
+  }
+
+  // T30: Missing mandatory fields flagged with actionable errors
+  {
+    const { parseAndValidateImportFile } = await import('../src/services/bulkImportService.js');
+    const csvMissingFields = [
+      'Full Name,Email,Block,Room',
+      ',missingname@hostelcare.edu,Block A,101',
+      'Valid Name,not-an-email,Block A,102',
+      'No Room Student,noroom@hostelcare.edu,Block A,'
+    ].join('\r\n');
+
+    const result = await parseAndValidateImportFile(Buffer.from(csvMissingFields, 'utf-8'), 'bad_rows.csv', 'student');
+    assert(result.summary.invalidRows === 3, 'T30', 'Rows with missing name, invalid email, and missing room flagged invalid');
+  }
+
+  // T31: Error report CSV generation
+  {
+    const { generateErrorReportCsv } = await import('../src/services/bulkImportService.js');
+    const failedRows = [
+      { rowNumber: 2, name: 'Bad Row User', email: 'bad@email', errors: ['Invalid email address format.'] },
+      { rowNumber: 4, name: '=1+1 dangerous', email: 'safe@email.com', errors: ['Room Number is required for student accounts.'] }
+    ];
+
+    const csvBuffer = generateErrorReportCsv(failedRows);
+    const content = csvBuffer.toString('utf-8');
+    assert(content.startsWith('\uFEFF') && content.includes('Row Number,Full Name,Email Address,Errors') && content.includes('\'=1+1 dangerous'), 'T31', 'Error report CSV contains UTF-8 BOM, standard headers, and sanitized formula payloads');
+  }
+
+  // ========================================================================
+  // SECTION 7: ROUTING & RBAC INTEGRITY (FEATURE 8 & 9)
+  // ========================================================================
+  console.log('\n--- SECTION 7: RBAC GUARDS & ADMIN ROUTE INTEGRITY TESTS ---');
+
+  // T32: Admin import endpoints registered
+  {
+    const adminRoutes = (await import('../src/routes/adminRoutes.js')).default;
+    const paths = adminRoutes.stack.map(layer => layer.route?.path).filter(Boolean);
+    assert(
+      paths.includes('/import/template') &&
+      paths.includes('/import/preview') &&
+      paths.includes('/import/confirm') &&
+      paths.includes('/import/error-report'),
+      'T32',
+      'Admin routes include all 4 bulk import endpoints'
+    );
+  }
+
+  // T33: Resend invite registered in both admin and user routers
+  {
+    const adminRoutes = (await import('../src/routes/adminRoutes.js')).default;
+    const userRoutes = (await import('../src/routes/userRoutes.js')).default;
+    const adminPaths = adminRoutes.stack.map(l => l.route?.path).filter(Boolean);
+    const userPaths = userRoutes.stack.map(l => l.route?.path).filter(Boolean);
+
+    assert(
+      adminPaths.includes('/users/:id/resend-invite') &&
+      userPaths.includes('/:id/resend-invite'),
+      'T33',
+      'Resend invite route registered in both adminRoutes and userRoutes'
+    );
+  }
+
+  // T34: Password setup public auth routes registered
+  {
+    const authRoutes = (await import('../src/routes/authRoutes.js')).default;
+    const authPaths = authRoutes.stack.map(l => l.route?.path).filter(Boolean);
+
+    assert(
+      authPaths.includes('/verify-setup-token') &&
+      authPaths.includes('/setup-password'),
+      'T34',
+      'Public auth routes include /verify-setup-token and /setup-password'
+    );
+  }
+
   console.log('\n========================================================================');
   console.log(`  ADVANCED USER MANAGEMENT TEST SUMMARY: ${passed} PASSED, ${failed} FAILED`);
   console.log('========================================================================\n');
