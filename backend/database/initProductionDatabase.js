@@ -310,9 +310,10 @@ export async function verifyActiveDatabase(connection) {
   }
 
   const normalized = activeDb.trim().toLowerCase();
-  if (normalized !== REQUIRED_PRODUCTION_DATABASE) {
+  const allowedDatabases = [REQUIRED_PRODUCTION_DATABASE, 'hostelcare_staging'];
+  if (!allowedDatabases.includes(normalized)) {
     throw new Error(
-      `Active database identity mismatch: expected '${REQUIRED_PRODUCTION_DATABASE}', but active database is '${activeDb}'. ` +
+      `Active database identity mismatch: expected one of [${allowedDatabases.join(', ')}], but active database is '${activeDb}'. ` +
       'Aborting before any DDL or DML execution.'
     );
   }
