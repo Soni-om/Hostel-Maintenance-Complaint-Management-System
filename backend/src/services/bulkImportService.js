@@ -457,7 +457,17 @@ export async function executeBulkImport({ adminId, role, filename, rows }) {
       // Resolve or auto-generate username if blank
       let finalUsername = row.username;
       if (!finalUsername) {
-        finalUsername = await generateUniqueUsername(row.name, role);
+        finalUsername = await generateUniqueUsername({
+          name: row.name,
+          role,
+          isTakenFn: async (candidate) => {
+            const [existing] = await connection.query(
+              'SELECT id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1',
+              [candidate]
+            );
+            return existing.length > 0;
+          }
+        });
       }
 
       // Generate secure initial password hash (account requires setup activation)
@@ -511,14 +521,15 @@ export async function executeBulkImport({ adminId, role, filename, rows }) {
         [userId, tokenHash, expiresAt]
       );
 
-      // Enqueue welcome onboarding email
+      // Enqueue welcome onboarding email within the same transaction
       await enqueueWelcomeEmail({
         userId,
         name: row.name,
         email: row.email,
         username: finalUsername,
         role,
-        rawToken
+        rawToken,
+        connection
       });
 
       await connection.commit();

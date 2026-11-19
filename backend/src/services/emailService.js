@@ -276,7 +276,7 @@ HostelCare Administration Team
  * @param {object} params
  * @returns {Promise<number>} Inserted email outbox ID
  */
-export async function enqueueWelcomeEmail({ userId, name, email, username, role, rawToken }) {
+export async function enqueueWelcomeEmail({ userId, name, email, username, role, rawToken, connection = null }) {
   const frontendOrigin = process.env.FRONTEND_ORIGIN || 'https://hostel-maintenance-complaint-manage.vercel.app';
   const setupUrl = `${frontendOrigin.replace(/\/+$/, '')}/pages/auth/setup-password.html?token=${rawToken}`;
 
@@ -284,7 +284,8 @@ export async function enqueueWelcomeEmail({ userId, name, email, username, role,
 
   const emailType = role === 'staff' ? 'staff_welcome' : 'student_welcome';
 
-  const [result] = await pool.query(
+  const executor = connection || pool;
+  const [result] = await executor.query(
     `INSERT INTO email_outbox (user_id, recipient_email, recipient_name, email_type, subject, body_html, body_text, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'queued')`,
     [userId || null, email.trim().toLowerCase(), name.trim(), emailType, subject, html, text]
