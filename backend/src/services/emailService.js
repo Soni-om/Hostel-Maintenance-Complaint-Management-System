@@ -3,6 +3,9 @@
  * Handles professional welcome email templates, secure single-use password setup tokens,
  * and durable database-backed email outbox processing via Twilio SendGrid Web API v3,
  * SMTP Relay (SendGrid/Ethereal/SES), or Mock delivery.
+ *
+ * Security: Enforces production fail-closed behavior, concurrency-safe atomic outbox claiming,
+ * single-use token lifecycle, and zero credential or plaintext password exposure.
  */
 
 import nodemailer from 'nodemailer';
@@ -12,7 +15,11 @@ import sgMail from '@sendgrid/mail';
 import pool from '../config/db.js';
 import UserModel from '../models/userModel.js';
 import emailConfig, {
+  isMockAllowed,
   isSendGridConfigured,
+  getSenderEmail,
+  getSenderName,
+  isSenderConfigured,
   isSmtpConfigured,
   getActiveEmailProvider,
   getEmailConfig
@@ -23,7 +30,11 @@ const TOKEN_EXPIRY_HOURS = 48;
 
 // Re-export configuration functions for caller convenience
 export {
+  isMockAllowed,
   isSendGridConfigured,
+  getSenderEmail,
+  getSenderName,
+  isSenderConfigured,
   isSmtpConfigured,
   getActiveEmailProvider,
   getEmailConfig
@@ -56,7 +67,9 @@ export function getMailTransporter() {
  * Dispatches an email directly using the highest priority available provider:
  * 1. Twilio SendGrid Web API v3 (over HTTPS port 443 — firewall & container safe)
  * 2. Nodemailer SMTP Relay (e.g. smtp.sendgrid.net, Ethereal, Amazon SES)
- * 3. Mock Delivery (offline dev/testing logger)
+ * 3. Mock Delivery (strictly isolated to development/test environments)
+ *
+ * If credentials are missing in production/staging, fails closed with a clear error.
  *
  * @param {object} params
  * @param {string} params.to - Recipient email address
@@ -87,15 +100,31 @@ export async function sendEmailDirect({
   }
 
   const provider = getActiveEmailProvider();
-  const cfg = getEmailConfig();
+
+  // Fail-Closed Gate: If unconfigured in production/staging, reject immediately
+  if (provider === 'none') {
+    const env = process.env.NODE_ENV || 'production';
+    const errorMsg = `Outbound email delivery is unconfigured in ${env}. ` +
+      `Set SENDGRID_API_KEY and a verified SENDGRID_FROM_EMAIL (or SMTP credentials) in Railway.`;
+    throw new Error(errorMsg);
+  }
 
   // Tier 1: Twilio SendGrid Web API v3 via HTTPS
   if (provider === 'sendgrid') {
     const apiKey = process.env.SENDGRID_API_KEY.trim();
     sgMail.setApiKey(apiKey);
 
-    const senderEmail = (fromEmail || cfg.sendgrid.fromEmail || 'no-reply@hostelcare.edu').trim();
-    const senderName = (fromName || cfg.sendgrid.fromName || 'HostelCare Administration').trim();
+    const configuredSender = getSenderEmail();
+    const senderEmail = (fromEmail || configuredSender)?.trim();
+
+    if (!senderEmail || !senderEmail.includes('@')) {
+      throw new Error(
+        'SENDGRID_FROM_EMAIL is required and must match a verified Single Sender Identity ' +
+        'or authenticated domain in Twilio SendGrid.'
+      );
+    }
+
+    const senderName = (fromName || getSenderName())?.trim();
 
     const msg = {
       to: recipientName ? { email: to.trim(), name: recipientName.trim() } : to.trim(),
@@ -137,8 +166,8 @@ export async function sendEmailDirect({
       throw new Error('SMTP credentials are not fully configured.');
     }
 
-    const senderEmail = (fromEmail || cfg.smtp.fromEmail || 'no-reply@hostelcare.edu').trim();
-    const senderName = (fromName || cfg.smtp.fromName || 'HostelCare Administration').trim();
+    const senderEmail = (fromEmail || getSenderEmail() || 'no-reply@hostelcare.edu').trim();
+    const senderName = (fromName || getSenderName()).trim();
     const fromHeader = `"${senderName}" <${senderEmail}>`;
 
     const info = await transporter.sendMail({
@@ -157,13 +186,17 @@ export async function sendEmailDirect({
     };
   }
 
-  // Tier 3: Mock Delivery (offline dev/testing mode)
-  console.log(`[EMAIL_SERVICE] (Mock Delivery) Provider: mock | To: ${to} | Subject: "${subject}"`);
-  return {
-    success: true,
-    provider: 'mock',
-    messageId: `mock-${Date.now()}`
-  };
+  // Tier 3: Mock Delivery (Strictly isolated to development/test environments)
+  if (provider === 'mock') {
+    console.log(`[EMAIL_SERVICE] (Mock Delivery) Provider: mock | To: ${to} | Subject: "${subject}"`);
+    return {
+      success: true,
+      provider: 'mock',
+      messageId: `mock-${Date.now()}`
+    };
+  }
+
+  throw new Error(`Unsupported email provider state: ${provider}`);
 }
 
 /**
@@ -407,22 +440,88 @@ export async function enqueueWelcomeEmail({ userId, name, email, username, role,
 }
 
 /**
- * Processes pending items from the email outbox table
+ * Processes pending items from the email outbox table.
+ * Enforces:
+ * 1. Fail-closed suspension when provider is unconfigured in production/staging (preserves records).
+ * 2. Concurrency-safe atomic row claiming via FOR UPDATE SKIP LOCKED to prevent dual delivery.
+ * 3. Durable retry accounting and transition to 'failed' upon exceeding max_attempts.
+ *
  * @param {number} batchSize 
- * @returns {Promise<{ processed: number, sent: number, failed: number }>}
+ * @returns {Promise<{ processed: number, sent: number, failed: number, suspended?: boolean, reason?: string }>}
  */
 export async function processEmailOutbox(batchSize = 10) {
-  const [rows] = await pool.query(
-    `SELECT id, recipient_email, recipient_name, subject, body_html, body_text, attempts, max_attempts
-     FROM email_outbox
-     WHERE status = 'queued' AND attempts < max_attempts
-     ORDER BY id ASC
-     LIMIT ?`,
-    [batchSize]
-  );
+  const provider = getActiveEmailProvider();
 
-  if (rows.length === 0) {
-    return { processed: 0, sent: 0, failed: 0 };
+  // Fail-Closed Gate: If unconfigured in production/staging, suspend outbox to preserve records for recovery
+  if (provider === 'none') {
+    const errorMsg = `SUSPENDED_UNCONFIGURED: Outbound email provider is unconfigured in ${process.env.NODE_ENV || 'production'}. Outbox processing suspended to preserve queued records for recovery.`;
+    console.warn(`[EMAIL_SERVICE] ${errorMsg}`);
+
+    // Update last_error on pending records without burning attempts or marking failed
+    try {
+      await pool.query(
+        `UPDATE email_outbox 
+         SET last_error = ? 
+         WHERE status = 'queued' AND (last_error IS NULL OR last_error NOT LIKE 'SUSPENDED_%')`,
+        [errorMsg]
+      );
+    } catch {}
+
+    return { processed: 0, sent: 0, failed: 0, suspended: true, reason: errorMsg };
+  }
+
+  // Atomically claim rows using transaction and row locks to eliminate duplicate dispatch
+  const connection = await pool.getConnection();
+  let rows = [];
+
+  try {
+    await connection.beginTransaction();
+
+    let lockedRows = [];
+    try {
+      // Use MySQL 8 SKIP LOCKED to prevent concurrent workers from claiming the same rows
+      const [res] = await connection.query(
+        `SELECT id, recipient_email, recipient_name, subject, body_html, body_text, attempts, max_attempts
+         FROM email_outbox
+         WHERE status = 'queued' AND attempts < max_attempts
+         ORDER BY id ASC
+         LIMIT ?
+         FOR UPDATE SKIP LOCKED`,
+        [batchSize]
+      );
+      lockedRows = res;
+    } catch (lockErr) {
+      // Fallback for older database versions or mock pools lacking SKIP LOCKED
+      const [res] = await connection.query(
+        `SELECT id, recipient_email, recipient_name, subject, body_html, body_text, attempts, max_attempts
+         FROM email_outbox
+         WHERE status = 'queued' AND attempts < max_attempts
+         ORDER BY id ASC
+         LIMIT ?
+         FOR UPDATE`,
+        [batchSize]
+      );
+      lockedRows = res;
+    }
+
+    if (lockedRows.length === 0) {
+      await connection.commit();
+      return { processed: 0, sent: 0, failed: 0 };
+    }
+
+    const ids = lockedRows.map(r => r.id);
+    await connection.query(
+      `UPDATE email_outbox SET status = 'sending', attempts = attempts + 1 WHERE id IN (?)`,
+      [ids]
+    );
+
+    await connection.commit();
+    rows = lockedRows;
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
   }
 
   let sent = 0;
@@ -430,13 +529,6 @@ export async function processEmailOutbox(batchSize = 10) {
 
   for (const item of rows) {
     try {
-      // Mark as sending and increment attempt counter
-      await pool.query(
-        `UPDATE email_outbox SET status = 'sending', attempts = attempts + 1 WHERE id = ?`,
-        [item.id]
-      );
-
-      // Dispatch via unified multi-tier provider (SendGrid API -> SMTP -> Mock)
       await sendEmailDirect({
         to: item.recipient_email,
         recipientName: item.recipient_name,
@@ -445,7 +537,6 @@ export async function processEmailOutbox(batchSize = 10) {
         text: item.body_text
       });
 
-      // Mark as sent successfully
       await pool.query(
         `UPDATE email_outbox SET status = 'sent', sent_at = NOW(), last_error = NULL WHERE id = ?`,
         [item.id]
@@ -474,7 +565,11 @@ export async function processEmailOutbox(batchSize = 10) {
 }
 
 export default {
+  isMockAllowed,
   isSendGridConfigured,
+  getSenderEmail,
+  getSenderName,
+  isSenderConfigured,
   isSmtpConfigured,
   getActiveEmailProvider,
   getEmailConfig,

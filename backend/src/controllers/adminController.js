@@ -393,22 +393,56 @@ const AdminController = {
   /**
    * Diagnostic: Dispatch Live/Mock Test Email to Specified Address
    * POST /api/v1/admin/email/test
-   * Access: Admin only (rate limited)
+   * Access: Admin only (rate limited, restricted recipient in production)
    */
   async sendTestEmail(req, res) {
     try {
-      const { recipientEmail, recipientName } = req.body || {};
+      const activeProvider = getActiveEmailProvider();
 
-      if (!recipientEmail || typeof recipientEmail !== 'string' || !recipientEmail.includes('@')) {
+      if (activeProvider === 'none') {
+        return res.status(503).json({
+          success: false,
+          code: 'EMAIL_UNCONFIGURED',
+          message: `Outbound email delivery is unconfigured in ${process.env.NODE_ENV || 'production'}. Please configure SENDGRID_API_KEY and verified SENDGRID_FROM_EMAIL first.`
+        });
+      }
+
+      const { recipientEmail, recipientName } = req.body || {};
+      const authenticatedAdminEmail = req.user?.email ? req.user.email.trim().toLowerCase() : null;
+      const targetEmail = recipientEmail ? recipientEmail.trim().toLowerCase() : authenticatedAdminEmail;
+
+      if (!targetEmail || !targetEmail.includes('@')) {
         return res.status(400).json({
           success: false,
           message: 'A valid recipient email address is required.'
         });
       }
 
-      const activeProvider = getActiveEmailProvider();
+      // Security: Enforce controlled recipient restriction in production and staging
+      const nodeEnv = (process.env.NODE_ENV || 'development').toLowerCase();
+      const railwayEnv = (process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT || '').toLowerCase();
+      const isProductionLike = nodeEnv === 'production' || nodeEnv === 'staging' || railwayEnv === 'production' || railwayEnv === 'staging';
+
+      if (isProductionLike) {
+        const allowlist = (process.env.TEST_EMAIL_ALLOWLIST || process.env.ADMIN_TEST_RECIPIENT_EMAIL || '')
+          .split(',')
+          .map(e => e.trim().toLowerCase())
+          .filter(Boolean);
+
+        const isSelf = authenticatedAdminEmail && targetEmail === authenticatedAdminEmail;
+        const isAllowlisted = allowlist.includes(targetEmail);
+
+        if (!isSelf && !isAllowlisted) {
+          return res.status(403).json({
+            success: false,
+            code: 'CONTROLLED_RECIPIENT_RESTRICTION',
+            message: `Security policy violation: Test emails in production/staging can only be sent to the authenticated administrator (${authenticatedAdminEmail}) or an authorized address in TEST_EMAIL_ALLOWLIST.`
+          });
+        }
+      }
+
       const testTimestamp = new Date().toISOString();
-      const targetName = recipientName || 'HostelCare Administrator';
+      const targetName = recipientName || (authenticatedAdminEmail ? 'HostelCare Administrator' : 'Test Recipient');
 
       const subject = `HostelCare Email Test [${activeProvider.toUpperCase()}] — ${testTimestamp}`;
       const html = `
@@ -419,15 +453,15 @@ const AdminController = {
           <ul>
             <li><strong>Active Provider:</strong> ${activeProvider}</li>
             <li><strong>Timestamp:</strong> ${testTimestamp}</li>
-            <li><strong>Recipient:</strong> ${recipientEmail}</li>
+            <li><strong>Recipient:</strong> ${targetEmail}</li>
           </ul>
           <p style="color: #64748B; font-size: 12px; margin-bottom: 0;">HostelCare Automated Notification Diagnostic</p>
         </div>
       `;
-      const text = `HostelCare Email Integration Test\n\nActive Provider: ${activeProvider}\nTimestamp: ${testTimestamp}\nRecipient: ${recipientEmail}`;
+      const text = `HostelCare Email Integration Test\n\nActive Provider: ${activeProvider}\nTimestamp: ${testTimestamp}\nRecipient: ${targetEmail}`;
 
       const deliveryResult = await emailService.sendEmailDirect({
-        to: recipientEmail.trim(),
+        to: targetEmail,
         recipientName: targetName.trim(),
         subject,
         html,
