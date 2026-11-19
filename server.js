@@ -30,6 +30,8 @@ async function startServer() {
     try {
       const { ensureDatabaseInitialized } = await import('./backend/database/initProductionDatabase.js');
       await ensureDatabaseInitialized();
+      const { runUserManagementMigration } = await import('./backend/database/migrations/migration_phase2_user_management.js');
+      await runUserManagementMigration();
     } catch (initErr) {
       console.warn(`! Database Initialization Notice: ${initErr.message}`);
     }

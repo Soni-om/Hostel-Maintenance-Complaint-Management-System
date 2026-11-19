@@ -394,9 +394,10 @@ export function validateTargetDatabase(metadata, options = {}) {
   }
 
   const normalizedDb = metadata.database.trim().toLowerCase();
-  if (normalizedDb !== REQUIRED_PRODUCTION_DATABASE) {
+  const allowedDatabases = [REQUIRED_PRODUCTION_DATABASE, 'hostelcare_staging'];
+  if (!allowedDatabases.includes(normalizedDb)) {
     throw new Error(
-      `Target database name mismatch: expected '${REQUIRED_PRODUCTION_DATABASE}', got '${metadata.database}'. ` +
+      `Target database name mismatch: expected one of [${allowedDatabases.join(', ')}], got '${metadata.database}'. ` +
       'Production safety guard prevented execution against an unrecognized database.'
     );
   }
