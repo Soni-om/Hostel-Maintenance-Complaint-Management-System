@@ -28,6 +28,14 @@
       "destination": "/frontend/pages/auth/register"
     },
     {
+      "source": "/setup-password",
+      "destination": "/frontend/pages/auth/setup-password"
+    },
+    {
+      "source": "/setup-password.html",
+      "destination": "/frontend/pages/auth/setup-password"
+    },
+    {
       "source": "/dashboard",
       "destination": "/frontend/pages/student/dashboard"
     },

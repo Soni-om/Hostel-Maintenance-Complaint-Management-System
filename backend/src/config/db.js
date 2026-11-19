@@ -6,7 +6,12 @@
 
 import mysql from 'mysql2/promise';
 
-const databaseUri = process.env.DATABASE_URL || process.env.MYSQL_URL || null;
+let databaseUri = process.env.DATABASE_URL || process.env.MYSQL_URL || null;
+if (databaseUri && process.env.RAILWAY_TCP_PROXY_DOMAIN && process.env.RAILWAY_TCP_PROXY_PORT) {
+  if (process.env.USE_RAILWAY_PROXY === 'true' || process.env.RAILWAY_RUN === 'true') {
+    databaseUri = databaseUri.replace('mysql.railway.internal:3306', `${process.env.RAILWAY_TCP_PROXY_DOMAIN}:${process.env.RAILWAY_TCP_PROXY_PORT}`);
+  }
+}
 
 // SSL configuration for Cloud MySQL (e.g. Railway public proxy, Aiven, TiDB Cloud, AWS RDS)
 const enableSsl = process.env.DB_SSL === 'true' ||
