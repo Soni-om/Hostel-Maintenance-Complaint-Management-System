@@ -11,16 +11,16 @@
  * @returns {boolean}
  */
 export function isMockAllowed() {
-  if (process.env.ALLOW_MOCK_EMAIL === 'true') return true;
-  if (process.env.ALLOW_MOCK_EMAIL === 'false') return false;
-
   const nodeEnv = (process.env.NODE_ENV || 'development').toLowerCase();
   const railwayEnv = (process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT || '').toLowerCase();
 
-  // If in production or staging, mock mode is strictly prohibited
+  // Strict Production & Staging Lock: Mock mode is NEVER allowed in production or staging under ANY circumstances, even if ALLOW_MOCK_EMAIL is set
   if (nodeEnv === 'production' || nodeEnv === 'staging' || railwayEnv === 'production' || railwayEnv === 'staging') {
     return false;
   }
+
+  if (process.env.ALLOW_MOCK_EMAIL === 'false') return false;
+  if (process.env.ALLOW_MOCK_EMAIL === 'true') return true;
 
   return nodeEnv === 'development' || nodeEnv === 'test';
 }

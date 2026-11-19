@@ -67,6 +67,16 @@ async function runOutboxConcurrencySuite() {
       assert.strictEqual(getActiveEmailProvider(), 'none');
     });
 
+    await runTest('O01b: In production mode, ALLOW_MOCK_EMAIL=true is strictly ignored', () => {
+      process.env.NODE_ENV = 'production';
+      process.env.ALLOW_MOCK_EMAIL = 'true';
+      delete process.env.SENDGRID_API_KEY;
+      delete process.env.SMTP_HOST;
+
+      assert.strictEqual(isMockAllowed(), false);
+      assert.strictEqual(getActiveEmailProvider(), 'none');
+    });
+
     await runTest('O02: In production mode without credentials, processEmailOutbox() suspends without burning attempts', async () => {
       process.env.NODE_ENV = 'production';
       delete process.env.ALLOW_MOCK_EMAIL;

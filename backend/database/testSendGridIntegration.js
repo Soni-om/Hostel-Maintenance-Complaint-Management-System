@@ -169,6 +169,16 @@ async function runSendGridSuite() {
       assert.strictEqual(getActiveEmailProvider(), 'none');
     });
 
+    await runTest('T10b: Production lock CANNOT be bypassed by ALLOW_MOCK_EMAIL=true or any other flag', () => {
+      process.env.NODE_ENV = 'production';
+      process.env.ALLOW_MOCK_EMAIL = 'true';
+      delete process.env.SENDGRID_API_KEY;
+      delete process.env.SMTP_HOST;
+
+      assert.strictEqual(isMockAllowed(), false, 'ALLOW_MOCK_EMAIL must be ignored in production');
+      assert.strictEqual(getActiveEmailProvider(), 'none');
+    });
+
     await runTest('T11: In staging environment, mock delivery is strictly forbidden without credentials', () => {
       process.env.NODE_ENV = 'staging';
       delete process.env.SENDGRID_API_KEY;
