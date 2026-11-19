@@ -97,10 +97,65 @@ export const uploadSingleProfilePhoto = (req, res, next) => {
   });
 };
 
+const SPREADSHEET_MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB cap for bulk import files
+const ALLOWED_SPREADSHEET_EXTENSIONS = ['.xlsx', '.csv'];
+
+const spreadsheetFileFilter = (req, file, cb) => {
+  const originalName = (file.originalname || '').toLowerCase();
+  const hasValidExt = ALLOWED_SPREADSHEET_EXTENSIONS.some(ext => originalName.endsWith(ext));
+
+  if (!hasValidExt) {
+    const error = new Error('Invalid file format. Only Excel (.xlsx) and CSV (.csv) files are supported for bulk user import.');
+    error.statusCode = 415;
+    error.code = 'UNSUPPORTED_MEDIA_TYPE';
+    return cb(error, false);
+  }
+  cb(null, true);
+};
+
+const spreadsheetUpload = multer({
+  storage: memoryStorage,
+  limits: {
+    fileSize: SPREADSHEET_MAX_FILE_SIZE,
+    files: 1,
+    fields: 10,
+    fieldSize: 512 * 1024,
+    parts: 15
+  },
+  fileFilter: spreadsheetFileFilter
+});
+
+/**
+ * Middleware: uploadSingleImportFile
+ * Handles bulk import file upload on field 'file' or 'spreadsheet' (max 5MB)
+ */
+export const uploadSingleImportFile = (req, res, next) => {
+  const handler = spreadsheetUpload.fields([
+    { name: 'file', maxCount: 1 },
+    { name: 'spreadsheet', maxCount: 1 }
+  ]);
+
+  handler(req, res, (err) => {
+    if (err) {
+      return next(err);
+    }
+    if (req.files) {
+      if (req.files.file && req.files.file[0]) {
+        req.file = req.files.file[0];
+      } else if (req.files.spreadsheet && req.files.spreadsheet[0]) {
+        req.file = req.files.spreadsheet[0];
+      }
+    }
+    next();
+  });
+};
+
 export default {
   uploadSinglePhoto,
   uploadSingleProfilePhoto,
+  uploadSingleImportFile,
   MAX_FILE_SIZE,
   PROFILE_MAX_FILE_SIZE,
+  SPREADSHEET_MAX_FILE_SIZE,
   ALLOWED_MIME_TYPES
 };

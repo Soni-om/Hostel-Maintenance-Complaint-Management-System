@@ -5,6 +5,7 @@
  */
 
 import pool from '../config/db.js';
+import bulkImportService from '../services/bulkImportService.js';
 
 const AdminController = {
   /**
@@ -191,6 +192,142 @@ const AdminController = {
       return res.status(500).json({
         success: false,
         message: 'Failed to retrieve administrative statistics.'
+      });
+    }
+  },
+
+  /**
+   * Download Excel (.xlsx) template for bulk user provisioning
+   * GET /api/v1/admin/import/template?role=student|staff
+   * Access: Admin only
+   */
+  async downloadImportTemplate(req, res) {
+    try {
+      const requestedRole = (req.query.role || 'student').toLowerCase().trim();
+      const role = requestedRole === 'staff' ? 'staff' : 'student';
+
+      const buffer = await bulkImportService.generateTemplate(role);
+      const filename = `HostelCare_${role === 'staff' ? 'Staff' : 'Student'}_Import_Template.xlsx`;
+
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', buffer.length);
+      return res.send(buffer);
+    } catch (error) {
+      console.error('Download Import Template Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to generate spreadsheet template.'
+      });
+    }
+  },
+
+  /**
+   * Upload & Validate spreadsheet preview
+   * POST /api/v1/admin/import/preview
+   * Access: Admin only
+   */
+  async previewBulkImport(req, res) {
+    try {
+      if (!req.file || !req.file.buffer) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please upload an Excel (.xlsx) or CSV (.csv) file for preview.'
+        });
+      }
+
+      const requestedRole = (req.body.role || req.query.role || 'student').toLowerCase().trim();
+      if (requestedRole !== 'student' && requestedRole !== 'staff') {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid target role. Must be either "student" or "staff".'
+        });
+      }
+
+      const previewData = await bulkImportService.parseAndValidateImportFile(
+        req.file.buffer,
+        req.file.originalname,
+        requestedRole
+      );
+
+      return res.status(200).json({
+        success: true,
+        role: requestedRole,
+        filename: req.file.originalname,
+        summary: previewData.summary,
+        rows: previewData.rows
+      });
+    } catch (error) {
+      console.error('Preview Bulk Import Error:', error.message);
+      return res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to parse and validate import spreadsheet.'
+      });
+    }
+  },
+
+  /**
+   * Confirm & Execute batch user provisioning
+   * POST /api/v1/admin/import/confirm
+   * Access: Admin only
+   */
+  async confirmBulkImport(req, res) {
+    try {
+      const { role, filename, rows } = req.body;
+      if (!role || (role !== 'student' && role !== 'staff')) {
+        return res.status(400).json({
+          success: false,
+          message: 'Target role is required and must be either "student" or "staff".'
+        });
+      }
+
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'No validated user rows provided for batch creation.'
+        });
+      }
+
+      const result = await bulkImportService.executeBulkImport({
+        adminId: req.user?.id || 1,
+        role,
+        filename: filename || 'bulk_import.xlsx',
+        rows
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: `Batch import completed. Successfully provisioned ${result.successCount} ${role} account(s).`,
+        ...result
+      });
+    } catch (error) {
+      console.error('Confirm Bulk Import Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to execute bulk user import.'
+      });
+    }
+  },
+
+  /**
+   * Download CSV failure error report
+   * POST /api/v1/admin/import/error-report
+   * Access: Admin only
+   */
+  async downloadImportErrors(req, res) {
+    try {
+      const errors = req.body.errors || [];
+      const csvBuffer = bulkImportService.generateErrorReportCsv(errors);
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="HostelCare_Import_Errors.csv"');
+      res.setHeader('Content-Length', csvBuffer.length);
+      return res.send(csvBuffer);
+    } catch (error) {
+      console.error('Download Import Errors Error:', error.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to generate error report CSV.'
       });
     }
   }

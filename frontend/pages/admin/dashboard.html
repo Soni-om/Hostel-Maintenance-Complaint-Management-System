@@ -394,7 +394,10 @@
           <button class="btn btn-secondary btn-sm" onclick="applyUserFilters()">Apply Filters</button>
           <button class="btn btn-secondary btn-sm" onclick="resetUserFilters()">Reset</button>
         </div>
-        <div>
+        <div class="flex gap-2">
+          <button class="btn btn-secondary btn-sm" onclick="openBulkImportModal()" style="display: inline-flex; align-items: center; gap: 4px;">
+            <span>📊</span> Bulk Import
+          </button>
           <button class="btn btn-primary btn-sm" onclick="openProvisionModal()">+ Provision User</button>
         </div>
       </div>
@@ -404,7 +407,8 @@
           <thead>
             <tr>
               <th>ID</th>
-              <th>Name</th>
+              <th>User</th>
+              <th>Username</th>
               <th>Email</th>
               <th>Role</th>
               <th>Status</th>
@@ -415,7 +419,7 @@
           </thead>
           <tbody id="users-table-tbody">
             <tr>
-              <td colspan="8" class="empty-state">Loading user directory...</td>
+              <td colspan="9" class="empty-state">Loading user directory...</td>
             </tr>
           </tbody>
         </table>
@@ -493,6 +497,10 @@
             <input type="email" id="staff-email" class="form-control" placeholder="e.g. rahul.cs23@hostelcare.edu" required>
           </div>
           <div>
+            <label class="form-label" for="staff-username">Assigned Username (Optional)</label>
+            <input type="text" id="staff-username" class="form-control" placeholder="Auto-generated if left blank">
+          </div>
+          <div>
             <label class="form-label" for="staff-password">Initial Password *</label>
             <input type="password" id="staff-password" class="form-control" placeholder="Min 6 characters" required minlength="6">
           </div>
@@ -522,6 +530,122 @@
           <button type="submit" id="btn-submit-provision" class="btn btn-primary">Create Student Account</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk User Import -->
+  <div class="modal-overlay" id="modal-bulk-import" style="display: none;">
+    <div class="modal-card" style="max-width: 760px; width: 95%;">
+      <div class="modal-header">
+        <h3 class="card-title" style="margin: 0; display: flex; align-items: center; gap: 8px;">
+          <span>📊</span> Bulk Account Onboarding & Import
+        </h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeBulkImportModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 1.5rem;">
+        <!-- STEP 1: Select Role & Upload File -->
+        <div id="import-step-upload">
+          <p class="text-muted text-sm" style="margin-top: 0; margin-bottom: 1.25rem;">
+            Upload an Excel (.xlsx) or CSV spreadsheet to create multiple Student or Staff accounts at once. The system validates all rows and automatically queues welcome email invitations with secure single-use password activation links.
+          </p>
+
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.25rem;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 12px;">
+              <div style="flex: 1; min-width: 220px;">
+                <label class="form-label" for="bulk-import-role" style="font-weight: 600; font-size: 0.875rem;">1. Select Account Type *</label>
+                <select id="bulk-import-role" class="form-control" onchange="updateTemplateDownloadLink()">
+                  <option value="student" selected>Student Resident</option>
+                  <option value="staff">Hostel Maintenance Staff</option>
+                </select>
+              </div>
+              <div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="downloadSelectedTemplate()" style="display: inline-flex; align-items: center; gap: 6px;">
+                  <span>📥</span> Download Excel Template
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="form-label" style="font-weight: 600; font-size: 0.875rem;">2. Upload Completed Spreadsheet (.xlsx or .csv) *</label>
+              <div id="import-dropzone" style="border: 2px dashed #CBD5E1; border-radius: 8px; padding: 1.75rem 1rem; text-align: center; background: #FFFFFF; cursor: pointer; transition: all 0.2s;">
+                <input type="file" id="bulk-import-file" accept=".xlsx, .csv" style="display: none;" onchange="handleImportFileSelected(event)">
+                <div style="font-size: 2rem; margin-bottom: 0.35rem;">📄</div>
+                <div id="dropzone-text" style="font-size: 0.875rem; color: #334155; font-weight: 600;">
+                  Click or drag spreadsheet file here to upload
+                </div>
+                <div style="font-size: 0.75rem; color: #64748B; margin-top: 4px;">
+                  Supports Excel (.xlsx) and CSV (.csv) up to 5 MB
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" class="btn btn-secondary" onclick="closeBulkImportModal()">Cancel</button>
+            <button type="button" id="btn-import-preview" class="btn btn-primary" onclick="previewSelectedImportFile()" disabled>
+              Validate & Preview Spreadsheet
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 2: Preview & Validation Table -->
+        <div id="import-step-preview" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px;">
+            <div>
+              <h4 id="import-preview-title" style="margin: 0; font-size: 1.05rem; font-weight: 700;">Validation Results</h4>
+              <p id="import-preview-filename" class="text-muted text-xs" style="margin: 2px 0 0;">file.xlsx</p>
+            </div>
+            <div id="import-preview-badges" style="display: flex; gap: 8px;">
+              <!-- Badges populated dynamically -->
+            </div>
+          </div>
+
+          <div style="max-height: 280px; overflow-y: auto; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 1rem;">
+            <table class="table" style="width: 100%; font-size: 0.8125rem;">
+              <thead style="position: sticky; top: 0; background: #F8FAFC; z-index: 1;">
+                <tr>
+                  <th style="width: 50px;">Row</th>
+                  <th style="width: 75px;">Status</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Username</th>
+                  <th>Details</th>
+                  <th>Validation Notes</th>
+                </tr>
+              </thead>
+              <tbody id="import-preview-tbody">
+              </tbody>
+            </table>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <div>
+              <button type="button" id="btn-download-error-report" class="btn btn-secondary btn-sm" onclick="downloadCurrentErrorReport()" style="display: none;">
+                📥 Download Error Report (.csv)
+              </button>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn-secondary" onclick="resetImportStep()">Back to Upload</button>
+              <button type="button" id="btn-confirm-import" class="btn btn-primary" onclick="executeCurrentImport()">
+                Confirm & Import Valid Users
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: Complete / Summary -->
+        <div id="import-step-result" style="display: none; text-align: center; padding: 1.5rem 0;">
+          <div style="width: 56px; height: 56px; background: #ECFDF5; color: #059669; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.75rem; margin-bottom: 1rem;">
+            ✓
+          </div>
+          <h3 style="color: #065F46; font-size: 1.25rem; font-weight: 700; margin: 0 0 0.5rem;">Import Completed Successfully</h3>
+          <p id="import-result-summary" style="color: #64748B; font-size: 0.875rem; margin: 0 0 1.5rem;">
+            Successfully provisioned accounts. Password setup invitations have been queued.
+          </p>
+          <button type="button" class="btn btn-primary" onclick="finishBulkImport()">Done & View Directory</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -819,7 +943,7 @@
         const users = res.users;
 
         if (users.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No users match the search filters.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No users match the search filters.</td></tr>`;
           document.getElementById('users-pagination-bar').style.display = 'none';
           return;
         }
@@ -831,6 +955,12 @@
           const toggleBtnLabel = u.account_status === 'active' ? 'Deactivate' : 'Activate';
           const toggleBtnClass = u.account_status === 'active' ? 'btn-secondary' : 'btn-primary';
 
+          const avatarSrc = u.profile_image_url || (window.Avatar ? window.Avatar.getDataUri(u.name, u.role) : '');
+          const isOnboardingPending = u.onboarding_status === 'pending';
+          const onboardingBadge = isOnboardingPending
+            ? `<div style="margin-top: 4px;"><span class="badge" style="background: #FEF3C7; color: #92400E; font-size: 10px; font-weight: 600;">Pending Setup</span></div>`
+            : `<div style="margin-top: 4px;"><span class="badge" style="background: #ECFDF5; color: #065F46; font-size: 10px; font-weight: 600;">Active</span></div>`;
+
           let details = '—';
           if (u.role === 'student') {
             details = `${escapeHtml(u.hostel_block || '')} ${u.room_number ? 'Rm ' + escapeHtml(u.room_number) : ''}`.trim() || '—';
@@ -840,16 +970,30 @@
             details = 'Administrator';
           }
 
+          const resendBtn = u.role !== 'admin'
+            ? `<button class="btn btn-secondary btn-sm" onclick="resendUserInvite(${u.id}, '${escapeHtml(u.email)}')">Resend Invite</button>`
+            : '';
+
           return `
             <tr>
               <td><span style="font-family: monospace; color: var(--color-text-muted);">${u.id}</span></td>
-              <td><strong>${escapeHtml(u.name)}</strong></td>
+              <td>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <img src="${avatarSrc}" alt="${escapeHtml(u.name)}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid #DCE6F3;" onerror="if(window.Avatar)this.src=window.Avatar.getDataUri('${escapeHtml(u.name)}', '${u.role}');">
+                  <strong>${escapeHtml(u.name)}</strong>
+                </div>
+              </td>
+              <td><code style="background: #F1F5F9; padding: 2px 6px; border-radius: 4px; font-size: 11px; color: #1E293B;">${escapeHtml(u.username || '—')}</code></td>
               <td>${escapeHtml(u.email)}</td>
               <td><span class="badge ${roleBadgeClass}" style="text-transform: capitalize;">${escapeHtml(u.role)}</span></td>
-              <td><span class="badge ${statusBadgeClass}" style="text-transform: capitalize;">${escapeHtml(u.account_status)}</span></td>
+              <td>
+                <span class="badge ${statusBadgeClass}" style="text-transform: capitalize;">${escapeHtml(u.account_status)}</span>
+                ${onboardingBadge}
+              </td>
               <td><span style="font-size: var(--font-xs);">${details}</span></td>
               <td style="font-size: var(--font-xs);">${escapeHtml(u.phone || '—')}</td>
               <td style="text-align: right; white-space: nowrap;">
+                ${resendBtn}
                 <button class="btn btn-secondary btn-sm" onclick="openEditUserModal(${u.id})">Edit</button>
                 <button class="btn ${toggleBtnClass} btn-sm" onclick="toggleUserStatus(${u.id}, '${toggleAction}', '${escapeHtml(u.name)}', '${u.role}')">${toggleBtnLabel}</button>
               </td>
@@ -1098,10 +1242,296 @@
       toggleProvisionRoleFields();
     }
 
+    // ==========================================
+    // BULK IMPORT WORKFLOW
+    // ==========================================
+    let currentImportFile = null;
+    let currentPreviewData = null;
+
+    function openBulkImportModal() {
+      document.getElementById('modal-bulk-import').style.display = 'flex';
+      resetImportStep();
+    }
+
+    function closeBulkImportModal() {
+      document.getElementById('modal-bulk-import').style.display = 'none';
+      resetImportStep();
+    }
+
+    function resetImportStep() {
+      currentImportFile = null;
+      currentPreviewData = null;
+      const fileInput = document.getElementById('bulk-import-file');
+      if (fileInput) fileInput.value = '';
+      const dropText = document.getElementById('dropzone-text');
+      if (dropText) dropText.textContent = 'Click or drag spreadsheet file here to upload';
+      const previewBtn = document.getElementById('btn-import-preview');
+      if (previewBtn) previewBtn.disabled = true;
+      document.getElementById('import-step-upload').style.display = 'block';
+      document.getElementById('import-step-preview').style.display = 'none';
+      document.getElementById('import-step-result').style.display = 'none';
+    }
+
+    function updateTemplateDownloadLink() {
+      // Role changed
+    }
+
+    async function downloadSelectedTemplate() {
+      const role = document.getElementById('bulk-import-role').value;
+      try {
+        const token = window.Api ? window.Api.getToken() : null;
+        const apiBase = window.CONFIG?.API_BASE_URL || '/api/v1';
+        const url = `${apiBase.replace(/\/+$/, '')}/admin/import/template?role=${role}`;
+
+        const res = await fetch(url, {
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+        });
+
+        if (!res.ok) throw new Error('Failed to download spreadsheet template.');
+
+        const blob = await res.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `HostelCare_${role === 'staff' ? 'Staff' : 'Student'}_Import_Template.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(downloadUrl);
+        if (window.Utils) window.Utils.showToast('Excel template downloaded successfully.', 'success');
+      } catch (err) {
+        if (window.Utils) window.Utils.showToast(err.message || 'Template download failed.', 'danger');
+      }
+    }
+
+    function handleImportFileSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const name = file.name.toLowerCase();
+      if (!name.endsWith('.xlsx') && !name.endsWith('.csv')) {
+        if (window.Utils) window.Utils.showToast('Only .xlsx and .csv files are supported for import.', 'danger');
+        return;
+      }
+
+      currentImportFile = file;
+      document.getElementById('dropzone-text').innerHTML = `<strong>Selected:</strong> ${escapeHtml(file.name)} (${(file.size / 1024).toFixed(1)} KB)`;
+      document.getElementById('btn-import-preview').disabled = false;
+    }
+
+    async function previewSelectedImportFile() {
+      if (!currentImportFile) return;
+
+      const role = document.getElementById('bulk-import-role').value;
+      const btn = document.getElementById('btn-import-preview');
+      const originalText = btn.textContent;
+
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Parsing & Validating...';
+
+        const formData = new FormData();
+        formData.append('file', currentImportFile);
+        formData.append('role', role);
+
+        const token = window.Api ? window.Api.getToken() : null;
+        const apiBase = window.CONFIG?.API_BASE_URL || '/api/v1';
+        const url = `${apiBase.replace(/\/+$/, '')}/admin/import/preview`;
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+          body: formData
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'Spreadsheet validation failed.');
+        }
+
+        currentPreviewData = data;
+        renderImportPreview(data);
+      } catch (err) {
+        if (window.Utils) window.Utils.showToast(err.message || 'Spreadsheet validation failed.', 'danger');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
+
+    function renderImportPreview(data) {
+      document.getElementById('import-step-upload').style.display = 'none';
+      document.getElementById('import-step-preview').style.display = 'block';
+
+      document.getElementById('import-preview-filename').textContent = `${data.filename} (${data.role.toUpperCase()})`;
+      const summary = data.summary;
+
+      const badgesContainer = document.getElementById('import-preview-badges');
+      badgesContainer.innerHTML = `
+        <span class="badge" style="background: #E2E8F0; color: #1E293B;">Total: ${summary.totalRows}</span>
+        <span class="badge" style="background: #ECFDF5; color: #065F46;">Valid: ${summary.validRows}</span>
+        <span class="badge" style="background: ${summary.invalidRows > 0 ? '#FEF2F2' : '#F1F5F9'}; color: ${summary.invalidRows > 0 ? '#991B1B' : '#64748B'};">Invalid: ${summary.invalidRows}</span>
+      `;
+
+      const tbody = document.getElementById('import-preview-tbody');
+      tbody.innerHTML = data.rows.map(r => {
+        const statusBadge = r.isValid
+          ? `<span class="badge" style="background: #ECFDF5; color: #065F46; font-size: 10px;">✓ Valid</span>`
+          : `<span class="badge" style="background: #FEF2F2; color: #991B1B; font-size: 10px;">✕ Error</span>`;
+
+        let details = r.hostel_block || '';
+        if (r.room_number) details += ` (Rm ${r.room_number})`;
+        if (r.staff_designation) details = `${r.staff_designation} ${details ? '- ' + details : ''}`;
+
+        const issues = r.errors && r.errors.length > 0
+          ? `<span style="color: #DC2626; font-size: 11px;">${r.errors.map(e => escapeHtml(e)).join('<br>')}</span>`
+          : '<span style="color: #059669; font-size: 11px;">Ready for provisioning</span>';
+
+        return `
+          <tr style="${r.isValid ? '' : 'background: #FFF5F5;'}">
+            <td>${r.rowNumber}</td>
+            <td>${statusBadge}</td>
+            <td><strong>${escapeHtml(r.name || '—')}</strong></td>
+            <td>${escapeHtml(r.email || '—')}</td>
+            <td><code>${escapeHtml(r.username || '(auto)')}</code></td>
+            <td><span style="font-size: 11px;">${escapeHtml(details || '—')}</span></td>
+            <td>${issues}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const confirmBtn = document.getElementById('btn-confirm-import');
+      confirmBtn.disabled = summary.validRows === 0;
+      confirmBtn.textContent = `Confirm & Import ${summary.validRows} Valid Account(s)`;
+
+      const downloadErrBtn = document.getElementById('btn-download-error-report');
+      downloadErrBtn.style.display = summary.invalidRows > 0 ? 'inline-block' : 'none';
+    }
+
+    async function downloadCurrentErrorReport() {
+      if (!currentPreviewData || !currentPreviewData.rows) return;
+      const invalidRows = currentPreviewData.rows.filter(r => !r.isValid);
+      if (invalidRows.length === 0) return;
+
+      try {
+        const token = window.Api ? window.Api.getToken() : null;
+        const apiBase = window.CONFIG?.API_BASE_URL || '/api/v1';
+        const url = `${apiBase.replace(/\/+$/, '')}/admin/import/error-report`;
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({ errors: invalidRows })
+        });
+
+        if (!res.ok) throw new Error('Failed to generate error report.');
+
+        const blob = await res.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `HostelCare_Import_Errors_${Date.now()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(downloadUrl);
+      } catch (err) {
+        if (window.Utils) window.Utils.showToast(err.message || 'Failed to download error report.', 'danger');
+      }
+    }
+
+    async function executeCurrentImport() {
+      if (!currentPreviewData || !currentPreviewData.rows) return;
+      const validRows = currentPreviewData.rows.filter(r => r.isValid);
+      if (validRows.length === 0) return;
+
+      const btn = document.getElementById('btn-confirm-import');
+      const originalText = btn.textContent;
+
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Provisioning Accounts & Queuing Emails...';
+
+        const payload = {
+          role: currentPreviewData.role,
+          filename: currentPreviewData.filename,
+          rows: validRows
+        };
+
+        const res = await window.Api.post('/admin/import/confirm', payload);
+        if (!res.success) throw new Error(res.message || 'Import failed.');
+
+        document.getElementById('import-step-preview').style.display = 'none';
+        document.getElementById('import-step-result').style.display = 'block';
+        document.getElementById('import-result-summary').textContent =
+          `Successfully provisioned ${res.successCount} ${currentPreviewData.role} account(s). Password setup invitations queued in the email outbox.`;
+
+        if (window.Utils) window.Utils.showToast(`Imported ${res.successCount} users!`, 'success');
+        loadDashboardStats();
+        if (currentTab === 'users') loadUsers();
+      } catch (err) {
+        if (window.Utils) window.Utils.showToast(err.data?.message || err.message || 'Import failed.', 'danger');
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
+
+    function finishBulkImport() {
+      closeBulkImportModal();
+      switchTab('users');
+      loadUsers();
+    }
+
+    async function resendUserInvite(userId, userEmail) {
+      if (!confirm(`Resend password setup invitation to ${userEmail}? A fresh single-use activation link will be generated.`)) {
+        return;
+      }
+
+      try {
+        const res = await window.Api.post(`/admin/users/${userId}/resend-invite`, {});
+        if (window.Utils) {
+          window.Utils.showToast(res.message || `Invitation resent to ${userEmail}.`, 'success');
+        }
+        loadUsers();
+      } catch (err) {
+        const msg = err.data?.message || err.message || 'Failed to resend invitation.';
+        if (window.Utils) window.Utils.showToast(msg, 'danger');
+      }
+    }
+
     // DOM Ready initialization and form bindings
     document.addEventListener('DOMContentLoaded', () => {
       checkStatus();
       loadDashboardStats();
+
+      // Drag & Drop Setup for Bulk Import
+      const dropzone = document.getElementById('import-dropzone');
+      if (dropzone) {
+        dropzone.addEventListener('click', () => {
+          document.getElementById('bulk-import-file').click();
+        });
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.style.borderColor = '#1769D2';
+          dropzone.style.background = '#F0F7FF';
+        });
+        dropzone.addEventListener('dragleave', (e) => {
+          e.preventDefault();
+          dropzone.style.borderColor = '#CBD5E1';
+          dropzone.style.background = '#FFFFFF';
+        });
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.style.borderColor = '#CBD5E1';
+          dropzone.style.background = '#FFFFFF';
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleImportFileSelected({ target: { files: e.dataTransfer.files } });
+          }
+        });
+      }
 
       // Form: Provision User (Student or Staff)
       const provForm = document.getElementById('provision-staff-form');
@@ -1115,6 +1545,7 @@
           const payload = {
             name: document.getElementById('staff-name').value.trim(),
             email: document.getElementById('staff-email').value.trim(),
+            username: document.getElementById('staff-username')?.value?.trim() || undefined,
             password: document.getElementById('staff-password').value,
             role: role,
             hostel_block: document.getElementById('staff-block').value,

@@ -10,6 +10,7 @@ import AdminController from '../controllers/adminController.js';
 import UserController from '../controllers/userController.js';
 import CategoryController from '../controllers/categoryController.js';
 import StaffController from '../controllers/staffController.js';
+import { uploadSingleImportFile } from '../middleware/uploadMiddleware.js';
 import {
   validateUserProvisioningRules,
   validateUserStatusRules,
@@ -36,6 +37,13 @@ router.post('/users', validateUserProvisioningRules, UserController.provisionUse
 router.get('/users/:id', UserController.getUserById);
 router.patch('/users/:id', validateUserUpdateRules, UserController.updateUser);
 router.patch('/users/:id/status', validateUserStatusRules, UserController.updateStatus);
+router.post('/users/:id/resend-invite', UserController.resendInvite);
+
+// Bulk User Import Sub-Resource
+router.get('/import/template', AdminController.downloadImportTemplate);
+router.post('/import/preview', uploadSingleImportFile, AdminController.previewBulkImport);
+router.post('/import/confirm', AdminController.confirmBulkImport);
+router.post('/import/error-report', AdminController.downloadImportErrors);
 
 // Category Management Sub-Resource
 router.get('/categories', CategoryController.getAllCategories);
