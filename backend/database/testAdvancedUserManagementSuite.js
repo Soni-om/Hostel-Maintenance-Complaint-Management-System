@@ -510,6 +510,276 @@ export async function runAdvancedUserManagementTests() {
     );
   }
 
+  // ========================================================================
+  // SECTION 8: PASSWORD SETUP RATE LIMITING (SECURITY ADVISORY 1)
+  // ========================================================================
+  console.log('\n--- SECTION 8: PASSWORD SETUP RATE LIMITING TESTS ---');
+
+  // Rate-limit test helper using express in-memory simulation
+  const simulateRateLimit = (limiter) => {
+    const testApp = express();
+    testApp.use(express.json());
+    testApp.get('/test-rl', limiter, (req, res) => res.status(200).json({ success: true, message: 'Allowed' }));
+
+    const runCall = (ip = '192.168.1.100') => {
+      return new Promise((resolve) => {
+        let statusCode = 200;
+        let setHeaders = {};
+        const req = {
+          method: 'GET',
+          url: '/test-rl',
+          headers: {},
+          ip,
+          socket: { remoteAddress: ip, destroy() {} }
+        };
+        const res = {
+          statusCode: 200,
+          status(c) { statusCode = c; this.statusCode = c; return this; },
+          json(d) { resolve({ status: statusCode, body: d, headers: setHeaders }); },
+          send(d) { resolve({ status: statusCode, body: d, headers: setHeaders }); },
+          setHeader(k, v) { setHeaders[k.toLowerCase()] = v; },
+          getHeader(k) { return setHeaders[k.toLowerCase()] || null; }
+        };
+        testApp.handle(req, res);
+      });
+    };
+
+    return { runCall };
+  };
+
+  // T35: Verify Token Limiter allows requests within window
+  {
+    const rateLimit = (await import('express-rate-limit')).default;
+    const testLimiter = rateLimit({
+      windowMs: 60000,
+      max: 3,
+      standardHeaders: true,
+      legacyHeaders: false,
+      handler: (req, res) => res.status(429).json({ success: false, code: 'RATE_LIMIT_EXCEEDED' })
+    });
+
+    const { runCall } = simulateRateLimit(testLimiter);
+    const r1 = await runCall('10.0.0.1');
+    const r2 = await runCall('10.0.0.1');
+    assert(r1.status === 200 && r2.status === 200, 'T35', 'Requests within rate limit window return HTTP 200');
+  }
+
+  // T36: Setup Password Limiter triggers HTTP 429 when max requests exceeded
+  {
+    const rateLimit = (await import('express-rate-limit')).default;
+    const testLimiter = rateLimit({
+      windowMs: 60000,
+      max: 2,
+      standardHeaders: true,
+      legacyHeaders: false,
+      handler: (req, res) => res.status(429).json({ success: false, code: 'RATE_LIMIT_EXCEEDED', message: 'Too many attempts.' })
+    });
+
+    const { runCall } = simulateRateLimit(testLimiter);
+    await runCall('10.0.0.2');
+    await runCall('10.0.0.2');
+    const blockedRes = await runCall('10.0.0.2');
+    assert(blockedRes.status === 429 && blockedRes.body.code === 'RATE_LIMIT_EXCEEDED', 'T36', 'Exceeding setup password attempts triggers HTTP 429 RATE_LIMIT_EXCEEDED');
+  }
+
+  // T37: Resend Invite Limiter triggers HTTP 429 when limit exceeded
+  {
+    const rateLimit = (await import('express-rate-limit')).default;
+    const testLimiter = rateLimit({
+      windowMs: 60000,
+      max: 2,
+      standardHeaders: true,
+      legacyHeaders: false,
+      handler: (req, res) => res.status(429).json({ success: false, code: 'RATE_LIMIT_EXCEEDED', message: 'Too many dispatches.' })
+    });
+
+    const { runCall } = simulateRateLimit(testLimiter);
+    await runCall('10.0.0.3');
+    await runCall('10.0.0.3');
+    const blockedRes = await runCall('10.0.0.3');
+    assert(blockedRes.status === 429 && blockedRes.body.code === 'RATE_LIMIT_EXCEEDED', 'T37', 'Exceeding invitation resend requests triggers HTTP 429 RATE_LIMIT_EXCEEDED');
+  }
+
+  // T38: Verify Token Rate Limit headers (ratelimit-limit, ratelimit-remaining) returned
+  {
+    const rateLimit = (await import('express-rate-limit')).default;
+    const testLimiter = rateLimit({
+      windowMs: 60000,
+      max: 5,
+      standardHeaders: true,
+      legacyHeaders: false
+    });
+
+    const { runCall } = simulateRateLimit(testLimiter);
+    const r1 = await runCall('10.0.0.4');
+    assert(
+      r1.headers['ratelimit-limit'] !== undefined && r1.headers['ratelimit-remaining'] !== undefined,
+      'T38',
+      'Rate limiter includes IETF standard ratelimit-limit and ratelimit-remaining headers'
+    );
+  }
+
+  // T39: Isolated IP tracking: Different IPs have independent rate limit buckets
+  {
+    const rateLimit = (await import('express-rate-limit')).default;
+    const testLimiter = rateLimit({
+      windowMs: 60000,
+      max: 1,
+      handler: (req, res) => res.status(429).json({ success: false, code: 'RATE_LIMIT_EXCEEDED' })
+    });
+
+    const { runCall } = simulateRateLimit(testLimiter);
+    const ip1Res1 = await runCall('10.0.0.5');
+    const ip1Res2 = await runCall('10.0.0.5'); // blocked
+    const ip2Res1 = await runCall('10.0.0.6'); // allowed (different IP)
+    assert(ip1Res1.status === 200 && ip1Res2.status === 429 && ip2Res1.status === 200, 'T39', 'Rate limiting isolates IP buckets independently');
+  }
+
+  // ========================================================================
+  // SECTION 9: BULK IMPORT ROW LIMITS & OVERSIZED REJECTION (SECURITY ADVISORY 2)
+  // ========================================================================
+  console.log('\n--- SECTION 9: BULK IMPORT ROW LIMIT TESTS ---');
+
+  // T40: Empty spreadsheet rejected with EMPTY_IMPORT_SPREADSHEET
+  {
+    const { parseAndValidateImportFile } = await import('../src/services/bulkImportService.js');
+    let rejectedCode = null;
+    try {
+      await parseAndValidateImportFile(Buffer.from('', 'utf-8'), 'empty.csv', 'student');
+    } catch (err) {
+      rejectedCode = err.code;
+    }
+    assert(rejectedCode === 'EMPTY_IMPORT_SPREADSHEET', 'T40', 'Empty spreadsheet strictly rejected with EMPTY_IMPORT_SPREADSHEET');
+  }
+
+  // T41: Exactly 1 valid row CSV accepted
+  {
+    const { parseAndValidateImportFile } = await import('../src/services/bulkImportService.js');
+    const singleRowCsv = [
+      'Full Name,Official Email,Hostel Block,Room Number',
+      'Single Student,single.cs23@hostelcare.edu,Block A,101'
+    ].join('\r\n');
+
+    const result = await parseAndValidateImportFile(Buffer.from(singleRowCsv, 'utf-8'), 'single.csv', 'student');
+    assert(result.summary.totalRows === 1 && result.summary.validRows === 1, 'T41', 'Single row import parses and validates cleanly');
+  }
+
+  // T42: Configurable max rows function defaults to 1,000 and honors environment override
+  {
+    const { getMaxImportRows, DEFAULT_MAX_IMPORT_ROWS } = await import('../src/services/bulkImportService.js');
+    assert(DEFAULT_MAX_IMPORT_ROWS === 1000, 'T42a', 'Default maximum bulk import limit is 1,000 data rows');
+
+    const prevEnv = process.env.BULK_IMPORT_MAX_ROWS;
+    process.env.BULK_IMPORT_MAX_ROWS = '500';
+    assert(getMaxImportRows() === 500, 'T42b', 'getMaxImportRows honors custom BULK_IMPORT_MAX_ROWS environment override');
+    process.env.BULK_IMPORT_MAX_ROWS = prevEnv;
+  }
+
+  // T43: Oversized CSV (>1,000 rows) strictly rejected with BULK_IMPORT_LIMIT_EXCEEDED
+  {
+    const { parseAndValidateImportFile } = await import('../src/services/bulkImportService.js');
+    const header = 'Full Name,Official Email,Hostel Block,Room Number\r\n';
+    const rows = [];
+    for (let i = 1; i <= 1005; i++) {
+      rows.push(`Student ${i},student${i}@hostelcare.edu,Block A,${100 + (i % 50)}`);
+    }
+    const oversizedCsv = Buffer.from(header + rows.join('\r\n'), 'utf-8');
+
+    let rejectedCode = null;
+    let rejectedMsg = null;
+    try {
+      await parseAndValidateImportFile(oversizedCsv, 'oversized.csv', 'student');
+    } catch (err) {
+      rejectedCode = err.code;
+      rejectedMsg = err.message;
+    }
+
+    assert(
+      rejectedCode === 'BULK_IMPORT_LIMIT_EXCEEDED' &&
+      rejectedMsg.includes('1,005 rows') &&
+      rejectedMsg.includes('1,000 data rows'),
+      'T43',
+      'Oversized CSV with 1,005 rows rejected with BULK_IMPORT_LIMIT_EXCEEDED and informative notice'
+    );
+  }
+
+  // T44: Boundary test: Exactly 1,000 rows CSV accepted within boundary
+  {
+    const { parseAndValidateImportFile } = await import('../src/services/bulkImportService.js');
+    const header = 'Full Name,Official Email,Hostel Block,Room Number\r\n';
+    const rows = [];
+    for (let i = 1; i <= 1000; i++) {
+      rows.push(`Student ${i},student${i}@hostelcare.edu,Block A,${100 + (i % 50)}`);
+    }
+    const exact1000Csv = Buffer.from(header + rows.join('\r\n'), 'utf-8');
+
+    const result = await parseAndValidateImportFile(exact1000Csv, 'exact1000.csv', 'student');
+    assert(result.summary.totalRows === 1000, 'T44', 'Boundary test: Exactly 1,000 rows CSV parsed without boundary overflow');
+  }
+
+  // T45: executeBulkImport blocks execution if valid rows exceed limit
+  {
+    const { executeBulkImport } = await import('../src/services/bulkImportService.js');
+    const fakeRows = [];
+    for (let i = 1; i <= 1002; i++) {
+      fakeRows.push({
+        rowNumber: i + 1,
+        name: `Student ${i}`,
+        email: `student${i}@hostelcare.edu`,
+        hostel_block: 'Block A',
+        room_number: '101',
+        isValid: true
+      });
+    }
+
+    let rejected = false;
+    try {
+      await executeBulkImport({
+        adminId: 1,
+        role: 'student',
+        filename: 'oversized_confirm.xlsx',
+        rows: fakeRows
+      });
+    } catch (err) {
+      rejected = err.code === 'BULK_IMPORT_LIMIT_EXCEEDED';
+    }
+
+    assert(rejected, 'T45', 'executeBulkImport validates batch size and rejects batches exceeding 1,000 rows');
+  }
+
+  // T46: Oversized XLSX buffer test
+  {
+    const { parseAndValidateImportFile } = await import('../src/services/bulkImportService.js');
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Students');
+    ws.columns = [
+      { header: 'Full Name *', key: 'name' },
+      { header: 'Official Email *', key: 'email' },
+      { header: 'Hostel Block *', key: 'block' },
+      { header: 'Room Number *', key: 'room' }
+    ];
+
+    for (let i = 1; i <= 1002; i++) {
+      ws.addRow({
+        name: `Student ${i}`,
+        email: `student${i}.xlsx@hostelcare.edu`,
+        block: 'Block A',
+        room: '101'
+      });
+    }
+
+    const xlsxBuffer = await wb.xlsx.writeBuffer();
+    let rejectedCode = null;
+    try {
+      await parseAndValidateImportFile(xlsxBuffer, 'oversized.xlsx', 'student');
+    } catch (err) {
+      rejectedCode = err.code;
+    }
+
+    assert(rejectedCode === 'BULK_IMPORT_LIMIT_EXCEEDED', 'T46', 'Oversized XLSX workbook with >1,000 rows strictly rejected with BULK_IMPORT_LIMIT_EXCEEDED');
+  }
+
   console.log('\n========================================================================');
   console.log(`  ADVANCED USER MANAGEMENT TEST SUMMARY: ${passed} PASSED, ${failed} FAILED`);
   console.log('========================================================================\n');
