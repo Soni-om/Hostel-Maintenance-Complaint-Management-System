@@ -8,6 +8,7 @@ import { Router } from 'express';
 import UserController from '../controllers/userController.js';
 import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
 import { uploadSingleProfilePhoto } from '../middleware/uploadMiddleware.js';
+import { resendInviteLimiter } from '../middleware/rateLimitMiddleware.js';
 import {
   validateUserProvisioningRules,
   validateUserStatusRules,
@@ -78,8 +79,8 @@ router.patch('/:id/status', requireRole('admin'), validateUserStatusRules, UserC
 /**
  * @route   POST /api/users/:id/resend-invite or /api/v1/users/:id/resend-invite
  * @desc    Resend onboarding email invitation and new password setup token
- * @access  Admin only
+ * @access  Admin only (Rate limited)
  */
-router.post('/:id/resend-invite', requireRole('admin'), UserController.resendInvite);
+router.post('/:id/resend-invite', requireRole('admin'), resendInviteLimiter, UserController.resendInvite);
 
 export default router;

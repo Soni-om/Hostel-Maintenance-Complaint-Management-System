@@ -7,6 +7,7 @@ import { Router } from 'express';
 import AuthController from '../controllers/authController.js';
 import { validateRegistrationRules, validateLoginRules } from '../middleware/validationMiddleware.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
+import { verifyTokenLimiter, setupPasswordLimiter } from '../middleware/rateLimitMiddleware.js';
 
 const router = Router();
 
@@ -40,16 +41,16 @@ router.get('/me', requireAuth, AuthController.getMe);
 /**
  * @route   GET /api/auth/verify-setup-token or /api/v1/auth/verify-setup-token
  * @desc    Verify single-use password setup token validity
- * @access  Public
+ * @access  Public (Rate limited)
  */
-router.get('/verify-setup-token', AuthController.verifySetupToken);
+router.get('/verify-setup-token', verifyTokenLimiter, AuthController.verifySetupToken);
 
 /**
  * @route   POST /api/auth/setup-password or /api/v1/auth/setup-password
  * @desc    Set initial password via verified invitation setup token
- * @access  Public
+ * @access  Public (Rate limited)
  */
-router.post('/setup-password', AuthController.setupPassword);
+router.post('/setup-password', setupPasswordLimiter, AuthController.setupPassword);
 
 /**
  * @route   POST /api/auth/logout or /api/v1/auth/logout

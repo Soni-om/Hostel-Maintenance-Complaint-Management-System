@@ -11,6 +11,7 @@ import UserController from '../controllers/userController.js';
 import CategoryController from '../controllers/categoryController.js';
 import StaffController from '../controllers/staffController.js';
 import { uploadSingleImportFile } from '../middleware/uploadMiddleware.js';
+import { resendInviteLimiter } from '../middleware/rateLimitMiddleware.js';
 import {
   validateUserProvisioningRules,
   validateUserStatusRules,
@@ -37,7 +38,7 @@ router.post('/users', validateUserProvisioningRules, UserController.provisionUse
 router.get('/users/:id', UserController.getUserById);
 router.patch('/users/:id', validateUserUpdateRules, UserController.updateUser);
 router.patch('/users/:id/status', validateUserStatusRules, UserController.updateStatus);
-router.post('/users/:id/resend-invite', UserController.resendInvite);
+router.post('/users/:id/resend-invite', resendInviteLimiter, UserController.resendInvite);
 
 // Bulk User Import Sub-Resource
 router.get('/import/template', AdminController.downloadImportTemplate);
