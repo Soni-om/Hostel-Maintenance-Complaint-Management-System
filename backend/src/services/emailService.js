@@ -191,7 +191,9 @@ export async function consumeSetupToken({ rawToken, newPassword }) {
  * @param {object} options
  * @returns {{ subject: string, html: string, text: string }}
  */
-export function renderWelcomeEmail({ name, email, username, role, setupUrl }) {
+export function renderWelcomeEmail({ name, email, username, role, setupUrl, rawToken }) {
+  const frontendOrigin = process.env.FRONTEND_ORIGIN || 'https://hostel-maintenance-complaint-manage.vercel.app';
+  const resolvedSetupUrl = setupUrl || (rawToken ? `${frontendOrigin.replace(/\/+$/, '')}/pages/auth/setup-password.html?token=${rawToken}` : `${frontendOrigin.replace(/\/+$/, '')}/pages/auth/setup-password.html`);
   const roleTitle = role === 'staff' ? 'Hostel Maintenance Staff' : 'Student Resident';
   const roleBadgeColor = role === 'staff' ? '#065F46' : '#1E40AF';
   const subject = `Welcome to HostelCare — Your ${roleTitle} Account Is Ready`;
@@ -236,12 +238,12 @@ export function renderWelcomeEmail({ name, email, username, role, setupUrl }) {
       </p>
 
       <div style="text-align: center;">
-        <a href="${setupUrl}" class="btn" target="_blank">Set Your Password & Activate Account</a>
+        <a href="${resolvedSetupUrl}" class="btn" target="_blank">Set Your Password & Activate Account</a>
       </div>
 
       <p style="font-size: 12px; color: #64748B; line-height: 1.5; margin: 16px 0 0;">
         ⚠️ <strong>Security Note:</strong> This setup link is single-use and will expire in 48 hours. If the button above does not work, copy and paste this link into your browser:<br>
-        <span style="color: #1769D2; word-break: break-all;">${setupUrl}</span>
+        <span style="color: #1769D2; word-break: break-all;">${resolvedSetupUrl}</span>
       </p>
     </div>
     <div class="footer">
@@ -260,7 +262,7 @@ An official account has been provisioned for you by Hostel Administration.
 - Email: ${email}
 
 Please set your secure password using this activation link (valid for 48 hours):
-${setupUrl}
+${resolvedSetupUrl}
 
 Best regards,
 HostelCare Administration Team

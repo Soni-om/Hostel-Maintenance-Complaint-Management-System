@@ -30,28 +30,44 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Cross-Origin Resource Sharing (CORS) allowlist
-const rawFrontendOrigin = process.env.FRONTEND_ORIGIN || process.env.CLIENT_URL || '*';
-const allowedOrigins = rawFrontendOrigin
+const rawFrontendOrigin = process.env.FRONTEND_ORIGIN || process.env.CLIENT_URL || '';
+const configuredOrigins = rawFrontendOrigin
   .split(',')
   .map(o => o.trim())
   .filter(Boolean);
 
+// Explicit production and staging frontend origins
+const standardOrigins = [
+  'https://hostel-maintenance-complaint-manage.vercel.app',
+  'https://staging-backend-staging-7fe32b90.up.railway.app'
+];
+const allowedOrigins = Array.from(new Set([...standardOrigins, ...configuredOrigins]));
+
 const corsOptions = {
   origin: (origin, callback) => {
-    // Allow non-browser requests (e.g. mobile apps, curl, server-to-server) or wildcard
-    if (!origin || allowedOrigins.includes('*')) {
+    // Allow non-browser requests (e.g. mobile apps, curl, server-to-server)
+    if (!origin) {
       return callback(null, true);
+    }
+    // Strict security: Reject wildcard with credentials
+    if (origin === '*' || allowedOrigins.includes('*')) {
+      const error = new Error('CORS blocked: Wildcard origin is forbidden for credentialed APIs.');
+      error.statusCode = 403;
+      return callback(error);
     }
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-    // Allow all Vercel deployment preview and production domains (*.vercel.app)
+    // Allow verified Vercel preview/production domains and Railway deployment domains
     try {
       const parsed = new URL(origin);
       if (parsed.hostname.endsWith('.vercel.app')) {
         return callback(null, true);
       }
       if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') {
+        return callback(null, true);
+      }
+      if (parsed.hostname.endsWith('.up.railway.app')) {
         return callback(null, true);
       }
     } catch {}

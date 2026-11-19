@@ -238,7 +238,7 @@ export async function parseAndValidateImportFile(buffer, filename, role) {
 
   // 1. Map Header Indices
   const headerRow = rawRows[0].map(h => (h || '').toLowerCase().trim());
-  
+
   const findColIndex = (...candidates) => {
     return headerRow.findIndex(h => candidates.some(c => h.includes(c)));
   };
