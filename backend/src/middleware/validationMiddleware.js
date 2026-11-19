@@ -108,14 +108,31 @@ export const validateRegistrationRules = [
 
 /**
  * Validation rules for User Login (POST /api/auth/login)
+ * Supports dual-identifier authentication (email address or assigned username)
  */
 export const validateLoginRules = [
   body('email')
-    .isString().withMessage('Email address must be a string.')
-    .trim()
-    .notEmpty().withMessage('Email address is required.')
-    .isEmail().withMessage('Please provide a valid email address.')
-    .normalizeEmail({ gmail_remove_dots: false }),
+    .optional({ nullable: true, checkFalsy: true })
+    .isString().withMessage('Identifier must be a string.')
+    .trim(),
+
+  body('username')
+    .optional({ nullable: true, checkFalsy: true })
+    .isString().withMessage('Username must be a string.')
+    .trim(),
+
+  body('identifier')
+    .optional({ nullable: true, checkFalsy: true })
+    .isString().withMessage('Identifier must be a string.')
+    .trim(),
+
+  body().custom((reqBody) => {
+    const ident = reqBody.identifier || reqBody.email || reqBody.username;
+    if (!ident || typeof ident !== 'string' || !ident.trim()) {
+      throw new Error('Email address or username is required.');
+    }
+    return true;
+  }),
 
   body('password')
     .isString().withMessage('Password must be a string.')

@@ -68,8 +68,8 @@
 
     <form id="login-form">
       <div class="form-group" style="margin-bottom: 1.25rem;">
-        <label class="form-label" for="email" style="font-weight: 600; font-size: 0.875rem; color: #334155;">Institutional Email</label>
-        <input type="email" id="email" class="form-input" placeholder="e.g. rollnumber@hostel.edu" required autofocus style="border-radius: 8px; border: 1px solid #DCE6F3; padding: 0.65rem 0.85rem;">
+        <label class="form-label" for="email" style="font-weight: 600; font-size: 0.875rem; color: #334155;">Email Address or Username</label>
+        <input type="text" id="email" class="form-input" placeholder="e.g. rollnumber@hostel.edu or student.om001" required autofocus style="border-radius: 8px; border: 1px solid #DCE6F3; padding: 0.65rem 0.85rem;" autocomplete="username">
       </div>
 
       <div class="form-group" style="margin-bottom: 1.5rem;">
@@ -121,7 +121,7 @@
         badge.style.color = '#1769D2';
         title.textContent = 'Student Sign In';
         subtitle.textContent = 'Access your resident portal to report & track maintenance issues';
-        emailInput.placeholder = 'e.g. rahul.cs23@hostelcare.edu';
+        emailInput.placeholder = 'e.g. rahul.cs23@hostelcare.edu or student.rahul001';
         submitBtn.textContent = 'Sign In to Student Portal';
       } else if (portal === 'staff') {
         badge.textContent = 'Hostel Staff Desk';
@@ -129,7 +129,7 @@
         badge.style.color = '#92400E';
         title.textContent = 'Staff Maintenance Sign In';
         subtitle.textContent = 'Access your maintenance task queue and update ticket resolution';
-        emailInput.placeholder = 'e.g. rajesh.electrician@hostelcare.edu';
+        emailInput.placeholder = 'e.g. rajesh.electrician@hostelcare.edu or staff.rajesh001';
         submitBtn.textContent = 'Sign In to Staff Desk';
       } else if (portal === 'admin') {
         badge.textContent = 'Campus Administration';
@@ -137,7 +137,7 @@
         badge.style.color = '#163B70';
         title.textContent = 'Administrator Sign In';
         subtitle.textContent = 'Access system governance, user provisioning and campus analytics';
-        emailInput.placeholder = 'e.g. admin@hostelcare.edu';
+        emailInput.placeholder = 'e.g. admin@hostelcare.edu or admin.chief001';
         submitBtn.textContent = 'Sign In to Admin Portal';
         submitBtn.style.background = '#163B70';
       }
@@ -184,7 +184,7 @@
         submitBtn.disabled = true;
         submitBtn.textContent = 'Signing In...';
 
-        const result = await window.Api.post('/auth/login', { email, password });
+        const result = await window.Api.post('/auth/login', { email, identifier: email, password });
 
         // Save JWT authentication token
         window.Api.setToken(result.token);

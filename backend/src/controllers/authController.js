@@ -94,31 +94,43 @@ const AuthController = {
    */
   async login(req, res) {
     try {
-      const { email, password } = req.body;
+      const rawIdentifier = req.body.identifier || req.body.email || req.body.username || '';
+      const { password } = req.body;
 
-      // 1. Normalize email
-      const normalizedEmail = email.trim().toLowerCase();
-
-      // 2. Query user from database
-      const user = await UserModel.findByEmail(normalizedEmail);
-      if (!user) {
-        // Return 401 Unauthorized with generic message to prevent account enumeration
-        return res.status(401).json({
+      if (!rawIdentifier || typeof rawIdentifier !== 'string' || !rawIdentifier.trim()) {
+        return res.status(400).json({
           success: false,
-          message: 'Invalid email or password.'
+          message: 'Email address or username is required.'
         });
       }
 
-      // 3. Verify password hash using bcrypt.compare
+      if (!password) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password is required.'
+        });
+      }
+
+      // 1. Resolve user by email OR username (case-insensitive)
+      const user = await UserModel.findByIdentifier(rawIdentifier);
+      if (!user) {
+        // Generic 401 response prevents account enumeration
+        return res.status(401).json({
+          success: false,
+          message: 'Invalid email/username or password.'
+        });
+      }
+
+      // 2. Verify password hash using bcrypt.compare
       const isMatch = await bcrypt.compare(password, user.password_hash);
       if (!isMatch) {
         return res.status(401).json({
           success: false,
-          message: 'Invalid email or password.'
+          message: 'Invalid email/username or password.'
         });
       }
 
-      // 4. Verify account status
+      // 3. Verify account status
       if (user.account_status !== 'active') {
         return res.status(403).json({
           success: false,
@@ -126,15 +138,16 @@ const AuthController = {
         });
       }
 
-      // 5. Generate time-limited JWT token
+      // 4. Generate time-limited JWT token with user credentials
       const token = generateToken({
         id: user.id,
         email: user.email,
+        username: user.username || null,
         role: user.role,
         name: user.name
       });
 
-      // 6. Return safe user data without password_hash
+      // 5. Return safe user profile data (excluding password_hash)
       return res.status(200).json({
         success: true,
         message: 'Login successful.',
@@ -142,9 +155,12 @@ const AuthController = {
         user: {
           id: user.id,
           name: user.name,
+          username: user.username || null,
           email: user.email,
           role: user.role,
           account_status: user.account_status,
+          onboarding_status: user.onboarding_status || 'completed',
+          profile_image_url: user.profile_image_url || null,
           phone: user.phone,
           block_id: user.block_id,
           hostel_block: user.hostel_block,
