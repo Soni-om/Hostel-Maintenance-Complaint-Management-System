@@ -1,14 +1,14 @@
 /**
- * HostelCare — Frontend Institutional Avatar Utility
+ * ITM UNIVERSE HostelCare — Frontend Institutional Avatar Utility
  * Deterministic client-side SVG avatar generator and image fallback handler
  */
 
 (function () {
   const PALETTES = {
-    student: { bgStart: '#1e40af', bgEnd: '#3b82f6', border: '#60a5fa', textColor: '#ffffff' },
-    staff:   { bgStart: '#065f46', bgEnd: '#10b981', border: '#34d399', textColor: '#ffffff' },
-    admin:   { bgStart: '#3730a3', bgEnd: '#6366f1', border: '#818cf8', textColor: '#ffffff' },
-    default: { bgStart: '#334155', bgEnd: '#64748b', border: '#94a3b8', textColor: '#ffffff' }
+    admin:   { bgStart: '#C92825', bgEnd: '#8E1614', border: '#F8D2D0', textColor: '#ffffff' }, // ITM Red
+    student: { bgStart: '#1F242E', bgEnd: '#3C4043', border: '#CBD5E1', textColor: '#ffffff' }, // Institutional Slate
+    staff:   { bgStart: '#065F46', bgEnd: '#10B981', border: '#6EE7B7', textColor: '#ffffff' }, // Operational Emerald
+    default: { bgStart: '#334155', bgEnd: '#64748B', border: '#E2E8F0', textColor: '#ffffff' }
   };
 
   const AvatarHelper = {
@@ -28,7 +28,7 @@
       const normalizedRole = (role || 'default').toLowerCase().trim();
       const palette = PALETTES[normalizedRole] || PALETTES.default;
       const fontSize = Math.round(size * 0.42);
-      const gradId = 'hc-av-' + normalizedRole + '-' + size;
+      const gradId = 'itm-av-' + normalizedRole + '-' + size;
 
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
         <defs>

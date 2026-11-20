@@ -3,100 +3,213 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign In — HostelCare</title>
+  <title>Sign In — ITM HostelCare</title>
+  <link rel="icon" type="image/png" href="/assets/images/favicon-32x32.png">
   <link rel="stylesheet" href="/assets/css/variables.css">
   <link rel="stylesheet" href="/assets/css/main.css">
   <link rel="stylesheet" href="/assets/css/components.css">
   <style>
     body {
-      background-color: #F3F7FD;
+      background-color: var(--color-bg-body);
       justify-content: center;
       align-items: center;
       min-height: 100vh;
-      padding: 2rem 1rem;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      padding: 2.5rem 1rem;
+      font-family: var(--font-family);
+      display: flex;
+      flex-direction: column;
     }
-    .login-card {
+
+    .login-container {
       width: 100%;
       max-width: 440px;
-      background: #FFFFFF;
-      border: 1px solid #DCE6F3;
-      border-radius: 16px;
-      padding: 2.25rem 2rem;
-      box-shadow: 0 4px 20px rgba(22, 59, 112, 0.08);
     }
+
+    .login-card {
+      background: #FFFFFF;
+      border: 1px solid var(--color-border);
+      border-radius: 16px;
+      padding: 2.5rem 2.25rem;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+      transition: box-shadow 0.2s ease;
+    }
+
+    .login-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .brand-logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1rem;
+      text-decoration: none;
+    }
+
+    .brand-logo-wrap img {
+      height: 56px;
+      width: 56px;
+      object-fit: contain;
+      border-radius: var(--radius-sm);
+    }
+
+    .brand-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--color-text-main);
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+    }
+
+    .brand-title span.brand-red {
+      color: var(--color-itm-red);
+    }
+
+    .brand-institution {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-text-muted);
+      margin-top: 2px;
+    }
+
     .portal-tag {
       display: inline-block;
       font-size: 0.6875rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      padding: 3px 10px;
-      border-radius: 999px;
-      margin-bottom: 0.75rem;
+      padding: 4px 12px;
+      border-radius: var(--radius-full);
+      margin-top: 0.85rem;
+      margin-bottom: 0.5rem;
     }
-    .brand-icon-wrap {
-      width: 42px;
-      height: 42px;
-      background: linear-gradient(135deg, #1769D2 0%, #163B70 100%);
-      color: #ffffff;
-      border-radius: 10px;
+
+    /* Password Input with Toggle Button */
+    .password-input-group {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-input-group input {
+      padding-right: 2.75rem;
+    }
+
+    .password-toggle-btn {
+      position: absolute;
+      right: 0.5rem;
+      background: none;
+      border: none;
+      color: var(--color-text-muted);
+      cursor: pointer;
+      padding: 0.4rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.35rem;
-      font-weight: 800;
-      box-shadow: 0 2px 6px rgba(23, 105, 210, 0.25);
-      margin-bottom: 0.5rem;
+      border-radius: 4px;
+      transition: color 0.15s ease;
+    }
+
+    .password-toggle-btn:hover {
+      color: var(--color-text-main);
+    }
+
+    .password-toggle-btn:focus-visible {
+      outline: 2px solid var(--color-itm-red);
+    }
+
+    /* Policy Note Box */
+    .policy-note {
+      background: #F8FAFC;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: 0.75rem 0.85rem;
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+      line-height: 1.45;
+      margin-top: 1.5rem;
+      text-align: center;
+    }
+
+    .login-footer {
+      margin-top: 1.75rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
     }
   </style>
 </head>
-<body style="display: flex; flex-direction: column;">
+<body>
 
-  <main class="login-card">
-    <div class="text-center" style="margin-bottom: 1.75rem;">
-      <a href="/" style="text-decoration: none; display: inline-block; margin-bottom: 0.5rem;">
-        <div class="brand-icon-wrap">H</div>
-        <div style="font-weight: 800; font-size: 1.25rem; color: #163B70; line-height: 1.2;">HostelCare</div>
-      </a>
-      <div id="portal-badge-container">
-        <span id="portal-badge" class="portal-tag" style="background: #EBF2FC; color: #1769D2;">Campus Access</span>
-      </div>
-      <h2 id="login-title" style="color: #163B70; font-weight: 700; font-size: 1.5rem; margin: 0 0 0.35rem;">Sign In</h2>
-      <p id="login-subtitle" class="text-muted text-sm" style="color: #64748B; margin: 0;">Sign in to access your role-based maintenance portal</p>
-    </div>
+  <main class="login-container">
+    <div class="login-card">
+      <div class="login-header">
+        <a href="/" class="brand-logo-wrap" title="ITM University Gwalior — HostelCare">
+          <img src="/assets/images/itm-logo.png" alt="ITM Universe Logo">
+        </a>
+        <div class="brand-title">Hostel<span class="brand-red">Care</span></div>
+        <div class="brand-institution">ITM University Gwalior</div>
 
-    <form id="login-form">
-      <div class="form-group" style="margin-bottom: 1.25rem;">
-        <label class="form-label" for="email" style="font-weight: 600; font-size: 0.875rem; color: #334155;">Email Address or Username</label>
-        <input type="text" id="email" class="form-input" placeholder="e.g. rollnumber@hostel.edu or student.om001" required autofocus style="border-radius: 8px; border: 1px solid #DCE6F3; padding: 0.65rem 0.85rem;" autocomplete="username">
+        <div id="portal-badge-container">
+          <span id="portal-badge" class="portal-tag" style="background: var(--color-itm-red-subtle); color: var(--color-itm-red);">Campus Residence Portal</span>
+        </div>
+        <h2 id="login-title" style="color: var(--color-text-main); font-weight: 700; font-size: 1.5rem; margin: 0 0 0.35rem;">Sign In</h2>
+        <p id="login-subtitle" class="text-muted text-sm" style="margin: 0;">Sign in to access your role-based maintenance portal</p>
       </div>
 
-      <div class="form-group" style="margin-bottom: 1.5rem;">
-        <label class="form-label" for="password" style="font-weight: 600; font-size: 0.875rem; color: #334155;">Password</label>
-        <input type="password" id="password" class="form-input" placeholder="••••••••" required style="border-radius: 8px; border: 1px solid #DCE6F3; padding: 0.65rem 0.85rem;">
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address or Username</label>
+          <input type="text" id="email" class="form-input" placeholder="e.g. rahul.cs23@hostelcare.edu or student.om001" required autofocus autocomplete="username">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1.5rem;">
+          <div class="flex justify-between items-center" style="margin-bottom: var(--space-2);">
+            <label class="form-label" for="password" style="margin: 0;">Password</label>
+          </div>
+          <div class="password-input-group">
+            <input type="password" id="password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+            <button type="button" id="btn-toggle-password" class="password-toggle-btn" aria-label="Toggle password visibility" title="Show or hide password">
+              <!-- Eye SVG Icon -->
+              <svg id="eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block btn-lg">Sign In</button>
+        </div>
+      </form>
+
+      <!-- Institutional Account Notice -->
+      <div class="policy-note">
+        <strong>Institutional Access Policy:</strong> Student and staff accounts are provisioned by Hostel Administration. If you need account credentials, contact your Hostel Warden.
       </div>
 
-      <div>
-        <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block" style="background: #1769D2; border: none; border-radius: 8px; padding: 0.75rem; font-weight: 600; font-size: 0.9375rem; box-shadow: 0 2px 6px rgba(23, 105, 210, 0.25);">Sign In</button>
+      <div class="text-center" style="margin-top: 1.25rem;">
+        <a href="/" style="color: var(--color-itm-red); text-decoration: none; font-weight: 600; font-size: 0.8125rem;">
+          ← Return to Portal Selection
+        </a>
       </div>
-    </form>
-
-    <div class="text-center" style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #DCE6F3;">
-      <!-- Administrative Access Policy Notice (Zero Public Registration Links) -->
-      <p class="text-xs text-muted" style="color: #64748B; margin-bottom: 0.75rem; line-height: 1.4;">
-        Student and staff accounts are provisioned by Hostel Administration. If you need account credentials, please contact your Hostel Warden.
-      </p>
-
-      <p class="text-xs" style="margin-bottom: 1rem;">
-        <a href="/" style="color: #1769D2; text-decoration: none; font-weight: 600;">← Return to Portal Selection</a>
-      </p>
 
       <!-- Live Backend Status -->
-      <div id="auth-status" style="font-size: var(--font-xs); color: #64748B; display: flex; align-items: center; justify-content: center; gap: 6px;">
-        <span id="auth-dot" style="width: 8px; height: 8px; border-radius: 50%; background: #94a3b8;"></span>
-        <span id="auth-label">Checking API...</span>
+      <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-border); text-align: center;">
+        <div id="auth-status" style="font-size: var(--font-xs); color: var(--color-text-muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+          <span id="auth-dot" style="width: 8px; height: 8px; border-radius: 50%; background: #94a3b8;"></span>
+          <span id="auth-label">Checking API...</span>
+        </div>
       </div>
+    </div>
+
+    <!-- Institutional Footer -->
+    <div class="login-footer">
+      © HostelCare · ITM University Gwalior
     </div>
   </main>
 
@@ -104,7 +217,34 @@
   <script src="/js/api.js"></script>
   <script src="/js/utils.js"></script>
   <script>
-    // 1. Role-Aware Context Customization based on ?portal= query parameter
+    // 1. Password Visibility Toggle
+    const toggleBtn = document.getElementById('btn-toggle-password');
+    const pwdInput = document.getElementById('password');
+    const eyeIcon = document.getElementById('eye-icon');
+
+    if (toggleBtn && pwdInput) {
+      toggleBtn.addEventListener('click', () => {
+        const isPassword = pwdInput.type === 'password';
+        pwdInput.type = isPassword ? 'text' : 'password';
+        toggleBtn.title = isPassword ? 'Hide password' : 'Show password';
+        
+        if (isPassword) {
+          // Eye-off icon
+          eyeIcon.innerHTML = `
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          `;
+        } else {
+          // Standard eye icon
+          eyeIcon.innerHTML = `
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          `;
+        }
+      });
+    }
+
+    // 2. Role-Aware Context Customization based on ?portal= query parameter
     document.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
       const portal = (params.get('portal') || '').toLowerCase();
@@ -117,15 +257,15 @@
 
       if (portal === 'student') {
         badge.textContent = 'Student Resident Portal';
-        badge.style.background = '#EBF2FC';
-        badge.style.color = '#1769D2';
+        badge.style.background = 'var(--color-itm-red-subtle)';
+        badge.style.color = 'var(--color-itm-red)';
         title.textContent = 'Student Sign In';
         subtitle.textContent = 'Access your resident portal to report & track maintenance issues';
         emailInput.placeholder = 'e.g. rahul.cs23@hostelcare.edu or student.rahul001';
         submitBtn.textContent = 'Sign In to Student Portal';
       } else if (portal === 'staff') {
         badge.textContent = 'Hostel Staff Desk';
-        badge.style.background = '#FEF3C7';
+        badge.style.background = '#FEF7ED';
         badge.style.color = '#92400E';
         title.textContent = 'Staff Maintenance Sign In';
         subtitle.textContent = 'Access your maintenance task queue and update ticket resolution';
@@ -133,13 +273,12 @@
         submitBtn.textContent = 'Sign In to Staff Desk';
       } else if (portal === 'admin') {
         badge.textContent = 'Campus Administration';
-        badge.style.background = '#E2E8F0';
-        badge.style.color = '#163B70';
+        badge.style.background = '#F1F3F5';
+        badge.style.color = '#202124';
         title.textContent = 'Administrator Sign In';
         subtitle.textContent = 'Access system governance, user provisioning and campus analytics';
         emailInput.placeholder = 'e.g. admin@hostelcare.edu or admin.chief001';
         submitBtn.textContent = 'Sign In to Admin Portal';
-        submitBtn.style.background = '#163B70';
       }
 
       checkStatus();
@@ -152,7 +291,7 @@
         const data = await window.Api.checkHealth({ silent: true });
         if (data.database && data.database.status === 'connected') {
           dot.style.background = 'var(--color-success)';
-          dot.style.boxShadow = '0 0 6px rgba(22, 163, 74, 0.6)';
+          dot.style.boxShadow = '0 0 6px rgba(22, 134, 83, 0.6)';
           label.textContent = `Backend & MySQL Online (${data.database.latencyMs}ms)`;
         } else {
           dot.style.background = 'var(--color-warning)';

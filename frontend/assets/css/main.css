@@ -1,5 +1,5 @@
 /**
- * HostelCare Design System — Global Styles & Reset
+ * ITM UNIVERSE HostelCare Design System — Global Styles & Layout Reset
  */
 
 @import url('./variables.css');
@@ -32,16 +32,20 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--color-text-main);
   font-weight: 700;
   line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
-h1 { font-size: var(--font-3xl); }
-h2 { font-size: var(--font-2xl); }
-h3 { font-size: var(--font-xl); }
-h4 { font-size: var(--font-lg); }
+h1 { font-size: var(--font-3xl); font-weight: 800; }
+h2 { font-size: var(--font-2xl); font-weight: 700; }
+h3 { font-size: var(--font-xl); font-weight: 700; }
+h4 { font-size: var(--font-lg); font-weight: 600; }
+h5 { font-size: var(--font-base); font-weight: 600; }
+h6 { font-size: var(--font-sm); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 
 p {
   margin-bottom: var(--space-3);
   color: var(--color-text-body);
+  line-height: 1.6;
 }
 
 a {
@@ -55,10 +59,16 @@ a:hover {
   text-decoration: underline;
 }
 
+/* Focus Visibility & Accessibility */
+:focus-visible {
+  outline: 2px solid var(--color-itm-red);
+  outline-offset: 2px;
+}
+
 /* Layout Containers */
 .container {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1240px;
   margin-left: auto;
   margin-right: auto;
   padding-left: var(--space-6);
@@ -66,7 +76,7 @@ a:hover {
 }
 
 .container-narrow {
-  max-width: 680px;
+  max-width: 720px;
 }
 
 .container-fluid {
@@ -85,30 +95,56 @@ a:hover {
 .grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
 .grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
 
-@media (max-width: 992px) {
+@media (max-width: 1024px) {
   .grid-cols-4 { grid-template-columns: repeat(2, 1fr); }
-  .grid-cols-3 { grid-template-columns: repeat(1, 1fr); }
+  .grid-cols-3 { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 768px) {
-  .grid-cols-2, .grid-cols-4 { grid-template-columns: 1fr; }
+  .grid-cols-2, .grid-cols-3, .grid-cols-4 { grid-template-columns: 1fr; }
   .container { padding-left: var(--space-4); padding-right: var(--space-4); }
 }
 
 /* Flex Utilities */
 .flex { display: flex; }
+.inline-flex { display: inline-flex; }
 .flex-col { flex-direction: column; }
 .items-center { align-items: center; }
+.items-start { align-items: flex-start; }
 .justify-between { justify-content: space-between; }
 .justify-center { justify-content: center; }
+.justify-end { justify-content: flex-end; }
+.flex-wrap { flex-wrap: wrap; }
+.flex-1 { flex: 1 1 0%; }
+
+.gap-1 { gap: var(--space-1); }
 .gap-2 { gap: var(--space-2); }
 .gap-3 { gap: var(--space-3); }
 .gap-4 { gap: var(--space-4); }
 .gap-6 { gap: var(--space-6); }
+.gap-8 { gap: var(--space-8); }
 
 /* Text Utilities */
 .text-center { text-align: center; }
+.text-left { text-align: left; }
+.text-right { text-align: right; }
 .text-muted { color: var(--color-text-muted); }
+.text-main { color: var(--color-text-main); }
+.text-xs { font-size: var(--font-xs); }
 .text-sm { font-size: var(--font-sm); }
+.text-base { font-size: var(--font-base); }
+.text-lg { font-size: var(--font-lg); }
+.font-medium { font-weight: 500; }
 .font-semibold { font-weight: 600; }
+.font-bold { font-weight: 700; }
+.font-extrabold { font-weight: 800; }
 
+/* Micro-interaction & Motion Reduction */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

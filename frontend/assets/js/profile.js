@@ -37,9 +37,9 @@
         chip.id = 'header-user-profile';
         chip.className = 'header-profile-chip';
         chip.title = 'View Profile & Settings';
-        chip.style.cssText = 'cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 20px; background: #F8FAFC; border: 1px solid #E2E8F0; transition: all 0.2s ease;';
-        chip.onmouseover = () => { chip.style.background = '#EDF2F7'; chip.style.borderColor = '#CBD5E1'; };
-        chip.onmouseout = () => { chip.style.background = '#F8FAFC'; chip.style.borderColor = '#E2E8F0'; };
+        chip.style.cssText = 'cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 20px; background: #FFFFFF; border: 1px solid #E5E7EB; box-shadow: 0 1px 2px rgba(0,0,0,0.04); transition: all 0.2s ease;';
+        chip.onmouseover = () => { chip.style.background = '#FCEDEC'; chip.style.borderColor = '#F8D2D0'; };
+        chip.onmouseout = () => { chip.style.background = '#FFFFFF'; chip.style.borderColor = '#E5E7EB'; };
         chip.onclick = () => ProfileModule.openModal();
 
         parent.insertBefore(chip, userDisplay);
@@ -52,7 +52,7 @@
         avatarImg = document.createElement('img');
         avatarImg.id = 'header-user-avatar';
         avatarImg.alt = user.name || 'User';
-        avatarImg.style.cssText = 'width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1.5px solid #1E40AF;';
+        avatarImg.style.cssText = 'width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid #C92825;';
         chip.insertBefore(avatarImg, userDisplay);
       }
 
@@ -97,8 +97,8 @@
             <!-- Profile Overview Header -->
             <div style="display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid #F1F5F9;">
               <div style="position: relative;">
-                <img id="profile-modal-avatar" src="" alt="Avatar" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid #1E40AF; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
-                <span id="profile-modal-role-badge" style="position: absolute; bottom: -4px; right: -4px; font-size: 0.625rem; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 10px; background: #1E40AF; color: #fff;">ROLE</span>
+                <img id="profile-modal-avatar" src="" alt="Avatar" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid #C92825; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+                <span id="profile-modal-role-badge" style="position: absolute; bottom: -4px; right: -4px; font-size: 0.625rem; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 10px; background: #C92825; color: #fff;">ROLE</span>
               </div>
               <div style="flex: 1; min-width: 0;">
                 <h4 id="profile-modal-name" style="margin: 0 0 2px; font-size: 1.125rem; font-weight: 700; color: #0F172A; word-break: break-word;">Full Name</h4>
