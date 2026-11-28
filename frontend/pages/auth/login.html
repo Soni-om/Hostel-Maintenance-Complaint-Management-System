@@ -11,54 +11,59 @@
   <style>
     body {
       background-color: var(--color-bg-body);
-      justify-content: center;
-      align-items: center;
       min-height: 100vh;
-      padding: 2.5rem 1rem;
-      font-family: var(--font-family);
       display: flex;
       flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(1.25rem, 4vw, 2.5rem) 1rem;
+      font-family: var(--font-family);
+      margin: 0;
+      color: var(--color-text-main);
     }
 
     .login-container {
       width: 100%;
-      max-width: 440px;
+      max-width: 460px;
+      margin: 0 auto;
     }
 
     .login-card {
-      background: #FFFFFF;
+      background: var(--color-bg-surface);
       border: 1px solid var(--color-border);
-      border-radius: 16px;
-      padding: 2.5rem 2.25rem;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-      transition: box-shadow 0.2s ease;
+      border-radius: var(--radius-xl);
+      padding: clamp(1.5rem, 5vw, 2.5rem);
+      box-shadow: var(--shadow-lg);
+      transition: box-shadow var(--transition-normal);
+      width: 100%;
+      box-sizing: border-box;
     }
 
     .login-header {
       text-align: center;
-      margin-bottom: 2rem;
+      margin-bottom: 1.5rem;
     }
 
     .brand-logo-wrap {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 1rem;
-      text-decoration: none;
+      margin-bottom: 0.85rem;
+      text-decoration: none !important;
     }
 
     .brand-logo-wrap img {
-      height: 56px;
-      width: 56px;
+      height: 52px;
+      width: 52px;
       object-fit: contain;
       border-radius: var(--radius-sm);
     }
 
     .brand-title {
-      font-size: 1.35rem;
+      font-size: 1.4rem;
       font-weight: 800;
       color: var(--color-text-main);
-      letter-spacing: -0.015em;
+      letter-spacing: -0.02em;
       line-height: 1.2;
     }
 
@@ -67,24 +72,69 @@
     }
 
     .brand-institution {
-      font-size: 0.6875rem;
+      font-size: 0.72rem;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
       color: var(--color-text-muted);
-      margin-top: 2px;
+      margin-top: 3px;
+    }
+
+    /* Role Selection Segmented Tabs */
+    .role-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--color-bg-muted);
+      padding: 4px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--color-border);
+      margin-bottom: 1.5rem;
+    }
+
+    .role-tab-btn {
+      background: transparent;
+      border: none;
+      padding: 0.5rem 0.25rem;
+      font-size: var(--font-xs);
+      font-weight: 600;
+      color: var(--color-text-muted);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 44px;
+      transition: all var(--transition-fast);
+      user-select: none;
+    }
+
+    .role-tab-btn:hover {
+      color: var(--color-primary);
+    }
+
+    .role-tab-btn.active {
+      background: var(--color-bg-surface);
+      color: var(--color-primary);
+      box-shadow: var(--shadow-xs);
     }
 
     .portal-tag {
-      display: inline-block;
-      font-size: 0.6875rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       padding: 4px 12px;
       border-radius: var(--radius-full);
-      margin-top: 0.85rem;
-      margin-bottom: 0.5rem;
+      margin-top: 0.5rem;
+      margin-bottom: 0.75rem;
+      background: var(--color-primary-light);
+      color: var(--color-primary);
     }
 
     /* Password Input with Toggle Button */
@@ -92,25 +142,29 @@
       position: relative;
       display: flex;
       align-items: center;
+      width: 100%;
     }
 
     .password-input-group input {
-      padding-right: 2.75rem;
+      padding-right: 2.85rem;
+      min-height: var(--touch-target-min);
     }
 
     .password-toggle-btn {
       position: absolute;
       right: 0.5rem;
-      background: none;
+      background: transparent;
       border: none;
       color: var(--color-text-muted);
       cursor: pointer;
-      padding: 0.4rem;
+      padding: 0.45rem;
+      min-height: 38px;
+      min-width: 38px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 4px;
-      transition: color 0.15s ease;
+      border-radius: var(--radius-sm);
+      transition: color var(--transition-fast);
     }
 
     .password-toggle-btn:hover {
@@ -118,18 +172,19 @@
     }
 
     .password-toggle-btn:focus-visible {
-      outline: 2px solid var(--color-itm-red);
+      outline: 2px solid var(--color-primary);
+      outline-offset: 1px;
     }
 
     /* Policy Note Box */
     .policy-note {
       background: #F8FAFC;
       border: 1px solid var(--color-border);
-      border-radius: 8px;
-      padding: 0.75rem 0.85rem;
-      font-size: 0.75rem;
+      border-radius: var(--radius-md);
+      padding: 0.75rem 0.95rem;
+      font-size: var(--font-xs);
       color: var(--color-text-muted);
-      line-height: 1.45;
+      line-height: 1.5;
       margin-top: 1.5rem;
       text-align: center;
     }
@@ -137,8 +192,41 @@
     .login-footer {
       margin-top: 1.75rem;
       text-align: center;
-      font-size: 0.75rem;
+      font-size: var(--font-xs);
       color: var(--color-text-muted);
+    }
+
+    /* Inline Alert Box */
+    .login-alert {
+      display: none;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-md);
+      font-size: var(--font-xs);
+      margin-bottom: 1.25rem;
+      line-height: 1.45;
+    }
+
+    .login-alert-danger {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #DC2626;
+    }
+
+    /* Spinner */
+    .spinner-inline {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 50%;
+      border-top-color: #FFFFFF;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
     }
   </style>
 </head>
@@ -154,16 +242,34 @@
         <div class="brand-institution">ITM University Gwalior</div>
 
         <div id="portal-badge-container">
-          <span id="portal-badge" class="portal-tag" style="background: var(--color-itm-red-subtle); color: var(--color-itm-red);">Campus Residence Portal</span>
+          <span id="portal-badge" class="portal-tag">Campus Residence Portal</span>
         </div>
-        <h2 id="login-title" style="color: var(--color-text-main); font-weight: 700; font-size: 1.5rem; margin: 0 0 0.35rem;">Sign In</h2>
+        <h1 id="login-title" style="color: var(--color-text-main); font-weight: 700; font-size: 1.4rem; margin: 0 0 0.25rem;">Sign In</h1>
         <p id="login-subtitle" class="text-muted text-sm" style="margin: 0;">Sign in to access your role-based maintenance portal</p>
       </div>
 
-      <form id="login-form">
+      <!-- Quick Role Selection Switcher -->
+      <div class="role-tabs" role="tablist" aria-label="Portal Role Selection">
+        <button type="button" class="role-tab-btn active" id="tab-role-student" onclick="selectRole('student')" role="tab" aria-selected="true">
+          <span>🎓</span> Student
+        </button>
+        <button type="button" class="role-tab-btn" id="tab-role-staff" onclick="selectRole('staff')" role="tab" aria-selected="false">
+          <span>👷</span> Staff
+        </button>
+        <button type="button" class="role-tab-btn" id="tab-role-admin" onclick="selectRole('admin')" role="tab" aria-selected="false">
+          <span>🛡️</span> Admin
+        </button>
+      </div>
+
+      <!-- Inline Error Feedback Banner -->
+      <div id="login-error-alert" class="login-alert login-alert-danger" role="alert">
+        <span id="login-error-msg">Invalid email/username or password.</span>
+      </div>
+
+      <form id="login-form" novalidate>
         <div class="form-group">
-          <label class="form-label" for="email">Email Address or Username</label>
-          <input type="text" id="email" class="form-input" placeholder="e.g. rahul.cs23@hostelcare.edu or student.om001" required autofocus autocomplete="username">
+          <label class="form-label" for="email" id="label-identifier">Email Address or Username</label>
+          <input type="text" id="email" class="form-input" placeholder="e.g. rahul.cs23@hostelcare.edu or student.rahul001" required autofocus autocomplete="username">
         </div>
 
         <div class="form-group" style="margin-bottom: 1.5rem;">
@@ -183,7 +289,9 @@
         </div>
 
         <div>
-          <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block btn-lg">Sign In</button>
+          <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block btn-lg">
+            <span id="btn-submit-text">Sign In to Student Portal</span>
+          </button>
         </div>
       </form>
 
@@ -193,7 +301,7 @@
       </div>
 
       <div class="text-center" style="margin-top: 1.25rem;">
-        <a href="/" style="color: var(--color-itm-red); text-decoration: none; font-weight: 600; font-size: 0.8125rem;">
+        <a href="/" style="color: var(--color-primary); text-decoration: none; font-weight: 600; font-size: 0.8125rem;">
           ← Return to Portal Selection
         </a>
       </div>
@@ -217,6 +325,8 @@
   <script src="/js/api.js"></script>
   <script src="/js/utils.js"></script>
   <script>
+    let currentRole = 'student';
+
     // 1. Password Visibility Toggle
     const toggleBtn = document.getElementById('btn-toggle-password');
     const pwdInput = document.getElementById('password');
@@ -227,6 +337,7 @@
         const isPassword = pwdInput.type === 'password';
         pwdInput.type = isPassword ? 'text' : 'password';
         toggleBtn.title = isPassword ? 'Hide password' : 'Show password';
+        toggleBtn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
         
         if (isPassword) {
           // Eye-off icon
@@ -244,41 +355,88 @@
       });
     }
 
-    // 2. Role-Aware Context Customization based on ?portal= query parameter
-    document.addEventListener('DOMContentLoaded', () => {
-      const params = new URLSearchParams(window.location.search);
-      const portal = (params.get('portal') || '').toLowerCase();
+    // 2. Role Switcher Function
+    function selectRole(role) {
+      currentRole = role;
+
+      // Update Tab Buttons
+      document.querySelectorAll('.role-tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-selected', 'false');
+      });
+      const activeBtn = document.getElementById(`tab-role-${role}`);
+      if (activeBtn) {
+        activeBtn.classList.add('active');
+        activeBtn.setAttribute('aria-selected', 'true');
+      }
+
+      // Hide error alert
+      hideErrorAlert();
 
       const badge = document.getElementById('portal-badge');
       const title = document.getElementById('login-title');
       const subtitle = document.getElementById('login-subtitle');
       const emailInput = document.getElementById('email');
-      const submitBtn = document.getElementById('btn-login-submit');
+      const submitText = document.getElementById('btn-submit-text');
 
-      if (portal === 'student') {
+      if (role === 'student') {
         badge.textContent = 'Student Resident Portal';
-        badge.style.background = 'var(--color-itm-red-subtle)';
-        badge.style.color = 'var(--color-itm-red)';
+        badge.style.background = 'var(--color-primary-light)';
+        badge.style.color = 'var(--color-primary)';
         title.textContent = 'Student Sign In';
         subtitle.textContent = 'Access your resident portal to report & track maintenance issues';
         emailInput.placeholder = 'e.g. rahul.cs23@hostelcare.edu or student.rahul001';
-        submitBtn.textContent = 'Sign In to Student Portal';
-      } else if (portal === 'staff') {
+        submitText.textContent = 'Sign In to Student Portal';
+      } else if (role === 'staff') {
         badge.textContent = 'Hostel Staff Desk';
-        badge.style.background = '#FEF7ED';
-        badge.style.color = '#92400E';
+        badge.style.background = '#FFFBEB';
+        badge.style.color = '#B45309';
         title.textContent = 'Staff Maintenance Sign In';
         subtitle.textContent = 'Access your maintenance task queue and update ticket resolution';
         emailInput.placeholder = 'e.g. rajesh.electrician@hostelcare.edu or staff.rajesh001';
-        submitBtn.textContent = 'Sign In to Staff Desk';
-      } else if (portal === 'admin') {
+        submitText.textContent = 'Sign In to Staff Desk';
+      } else if (role === 'admin') {
         badge.textContent = 'Campus Administration';
-        badge.style.background = '#F1F3F5';
-        badge.style.color = '#202124';
+        badge.style.background = 'var(--color-itm-red-subtle)';
+        badge.style.color = 'var(--color-itm-red)';
         title.textContent = 'Administrator Sign In';
         subtitle.textContent = 'Access system governance, user provisioning and campus analytics';
         emailInput.placeholder = 'e.g. admin@hostelcare.edu or admin.chief001';
-        submitBtn.textContent = 'Sign In to Admin Portal';
+        submitText.textContent = 'Sign In to Admin Portal';
+      }
+
+      // Sync URL without reload
+      try {
+        const url = new URL(window.location);
+        url.searchParams.set('portal', role);
+        window.history.replaceState({}, '', url);
+      } catch (e) {}
+    }
+
+    function showErrorAlert(msg) {
+      const alertBox = document.getElementById('login-error-alert');
+      const alertMsg = document.getElementById('login-error-msg');
+      if (alertBox && alertMsg) {
+        alertMsg.textContent = msg;
+        alertBox.style.display = 'block';
+      }
+    }
+
+    function hideErrorAlert() {
+      const alertBox = document.getElementById('login-error-alert');
+      if (alertBox) {
+        alertBox.style.display = 'none';
+      }
+    }
+
+    // 3. Initialize from URL parameter
+    document.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const portalParam = (params.get('portal') || 'student').toLowerCase();
+      if (['student', 'staff', 'admin'].includes(portalParam)) {
+        selectRole(portalParam);
+      } else {
+        selectRole('student');
       }
 
       checkStatus();
@@ -291,8 +449,8 @@
         const data = await window.Api.checkHealth({ silent: true });
         if (data.database && data.database.status === 'connected') {
           dot.style.background = 'var(--color-success)';
-          dot.style.boxShadow = '0 0 6px rgba(22, 134, 83, 0.6)';
-          label.textContent = `Backend & MySQL Online (${data.database.latencyMs}ms)`;
+          dot.style.boxShadow = '0 0 6px rgba(22, 163, 74, 0.6)';
+          label.textContent = `Backend & MySQL Online (${data.database.latencyMs || 2}ms)`;
         } else {
           dot.style.background = 'var(--color-warning)';
           dot.style.boxShadow = 'none';
@@ -310,18 +468,33 @@
       }
     }
 
+    // 4. Form Submission & Authentication
     const loginForm = document.getElementById('login-form');
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      hideErrorAlert();
+
       const submitBtn = document.getElementById('btn-login-submit');
-      const originalText = submitBtn.textContent;
+      const submitText = document.getElementById('btn-submit-text');
+      const originalText = submitText.textContent;
 
       const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
 
+      if (!email) {
+        showErrorAlert('Please enter your email address or username.');
+        document.getElementById('email').focus();
+        return;
+      }
+      if (!password) {
+        showErrorAlert('Please enter your password.');
+        document.getElementById('password').focus();
+        return;
+      }
+
       try {
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Signing In...';
+        submitText.innerHTML = '<span class="spinner-inline"></span>Signing In...';
 
         const result = await window.Api.post('/auth/login', { email, identifier: email, password });
 
@@ -348,11 +521,12 @@
           } else {
             window.location.href = '/';
           }
-        }, 800);
+        }, 700);
       } catch (err) {
         submitBtn.disabled = false;
-        submitBtn.textContent = originalText;
-        const errorMsg = err.data?.message || err.message || 'Login failed. Please check your credentials.';
+        submitText.textContent = originalText;
+        const errorMsg = err.data?.message || err.message || 'Invalid email/username or password. Please verify your credentials.';
+        showErrorAlert(errorMsg);
         Utils.showToast(errorMsg, 'danger');
       }
     });

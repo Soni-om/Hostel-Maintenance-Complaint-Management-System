@@ -1,13 +1,13 @@
 /**
- * ITM UNIVERSE HostelCare Design System — Tokens & Variables
- * Premium University Enterprise Portal Palette (ITM Red, Pure White, Slate Neutrals)
+ * HostelCare Design System — Tokens & Variables
+ * Premium University Enterprise Portal Palette (SaaS White & Royal Blue, ITM Accent, Slate Neutrals)
  */
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
   /* =========================================================================
-     1. Official ITM Brand Colors (derived from ITM UNIVERSE Wordmark)
+     1. Core Brand Colors (ITM University Gwalior Wordmark & Brand Accent)
      ========================================================================= */
   --color-itm-red: #C92825;          /* Official ITM Red */
   --color-itm-red-dark: #A91F1D;     /* Deep Red / Hover */
@@ -15,69 +15,78 @@
   --color-itm-red-subtle: #FCEDEC;   /* Soft red badge/pill background */
   --color-itm-red-border: #F8D2D0;   /* Accent border */
 
-  /* Functional Primary Color Aliases */
-  --color-primary: var(--color-itm-red);
-  --color-primary-hover: var(--color-itm-red-dark);
-  --color-primary-light: var(--color-itm-red-subtle);
-  --color-primary-subtle: var(--color-itm-red-border);
-  --color-primary-focus-ring: rgba(201, 40, 37, 0.18);
+  /* =========================================================================
+     2. Professional White & Blue SaaS Theme
+     ========================================================================= */
+  --color-primary: #1D4ED8;          /* Enterprise Royal Blue */
+  --color-primary-hover: #1E40AF;    /* Deep Royal Blue Hover */
+  --color-primary-dark: #1E3A8A;     /* Navy Active / Focus */
+  --color-primary-light: #EFF6FF;    /* Ice Blue / Soft Highlight */
+  --color-primary-subtle: #DBEAFE;   /* Light Sky Tint / Subtle Border */
+  --color-primary-focus-ring: rgba(29, 78, 216, 0.18);
+
+  /* Secondary Functional Accents */
+  --color-accent-blue: #2563EB;
+  --color-accent-cyan: #0284C7;
+  --color-accent-navy: #0F172A;
 
   /* Legacy portal variable bridges */
-  --portal-primary: var(--color-itm-red);
-  --portal-navy: #1F242E;
-  --portal-bg: #F7F8FA;
-  --portal-border: #E5E7EB;
+  --portal-primary: var(--color-primary);
+  --portal-navy: #0F172A;
+  --portal-bg: #F8FAFC;
+  --portal-border: #E2E8F0;
   --portal-surface: #FFFFFF;
-  --portal-muted: #5F6368;
-  --portal-card-hover: 0 10px 24px rgba(201, 40, 37, 0.08);
+  --portal-muted: #64748B;
+  --portal-card-hover: 0 10px 24px rgba(29, 78, 216, 0.08);
 
   /* =========================================================================
-     2. Institutional Neutral Canvas & Surfaces
+     3. Institutional Neutral Canvas & Surfaces
      ========================================================================= */
-  --color-bg-body: #F7F8FA;          /* Clean light grey application canvas */
+  --color-bg-body: #F8FAFC;          /* Clean ultra-light slate canvas */
   --color-bg-surface: #FFFFFF;       /* Pure white card and container surface */
-  --color-bg-sidebar: #1A1F2C;       /* Contrast enterprise sidebar */
-  --color-bg-muted: #F1F3F5;         /* Muted input / header background */
+  --color-bg-surface-elevated: #FFFFFF;
+  --color-bg-sidebar: #0F172A;       /* Contrast enterprise navy sidebar */
+  --color-bg-muted: #F1F5F9;         /* Soft slate muted background */
   --color-bg-alt: #F8FAFC;           /* Alternate table row / card header */
 
   /* =========================================================================
-     3. High-Contrast Typography Palette (WCAG AAA/AA Compliant)
+     4. High-Contrast Typography Palette (WCAG AAA/AA Compliant)
      ========================================================================= */
-  --color-text-main: #202124;        /* Deep charcoal (headings, primary titles) */
-  --color-text-body: #3C4043;        /* Readable neutral body copy */
-  --color-text-muted: #5F6368;       /* Secondary labels, metadata captions */
-  --color-text-light: #80868B;       /* Input placeholders, hints, disabled */
-  --color-text-inverse: #FFFFFF;     /* White on primary/dark */
+  --color-text-main: #0F172A;        /* Deep charcoal / slate-900 (headings, titles) */
+  --color-text-body: #334155;        /* Slate-700 (high readability body text) */
+  --color-text-muted: #64748B;       /* Slate-500 (secondary labels, metadata) */
+  --color-text-light: #94A3B8;       /* Slate-400 (input placeholders, disabled) */
+  --color-text-inverse: #FFFFFF;     /* Pure white on primary/dark */
 
   /* =========================================================================
-     4. Borders & Dividers
+     5. Borders & Dividers
      ========================================================================= */
-  --color-border: #E5E7EB;           /* Clean 1px card and input border */
-  --color-border-hover: #D1D5DB;     /* Interactive border hover */
-  --color-border-focus: var(--color-itm-red);
+  --color-border: #E2E8F0;           /* Clean 1px slate border */
+  --color-border-hover: #CBD5E1;     /* Slate-300 interactive hover */
+  --color-border-focus: var(--color-primary);
 
   /* =========================================================================
-     5. Status Badges & Lifecycle Colors
+     6. Status Badges & Lifecycle Colors (Accessible Contrast)
      ========================================================================= */
-  --status-pending-bg: #FEF7ED;
-  --status-pending-text: #92400E;
-  --status-pending-border: #FCD9BD;
+  --status-pending-bg: #FFFBEB;
+  --status-pending-text: #B45309;
+  --status-pending-border: #FDE68A;
 
-  --status-assigned-bg: #EEF5FC;
-  --status-assigned-text: #1565C0;
-  --status-assigned-border: #BDDAF6;
+  --status-assigned-bg: #EFF6FF;
+  --status-assigned-text: #1D4ED8;
+  --status-assigned-border: #BFDBFE;
 
-  --status-inprogress-bg: #FFF8E1;
-  --status-inprogress-text: #B45309;
-  --status-inprogress-border: #FDE68A;
+  --status-inprogress-bg: #FEF3C7;
+  --status-inprogress-text: #92400E;
+  --status-inprogress-border: #FCD34D;
 
-  --status-resolved-bg: #E8F5E9;
-  --status-resolved-text: #166534;
-  --status-resolved-border: #A5D6A7;
+  --status-resolved-bg: #F0FDF4;
+  --status-resolved-text: #15803D;
+  --status-resolved-border: #BBF7D0;
 
-  --status-closed-bg: #F1F3F5;
+  --status-closed-bg: #F1F5F9;
   --status-closed-text: #475569;
-  --status-closed-border: #E2E8F0;
+  --status-closed-border: #CBD5E1;
 
   /* Priority Indicators */
   --priority-low: #0284C7;
@@ -86,13 +95,13 @@
   --priority-urgent: #C92825;
 
   /* Semantic Alerts */
-  --color-success: #168653;
-  --color-warning: #D99020;
-  --color-danger: #D14343;
-  --color-info: #3478C8;
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-danger: #DC2626;
+  --color-info: #2563EB;
 
   /* =========================================================================
-     6. Typography Scale
+     7. Typography Scale
      ========================================================================= */
   --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-xs: 0.75rem;    /* 12px */
@@ -105,7 +114,7 @@
   --font-4xl: 2.25rem;   /* 36px */
 
   /* =========================================================================
-     7. Spacing Scale
+     8. Spacing Scale
      ========================================================================= */
   --space-1: 0.25rem;  /* 4px */
   --space-2: 0.5rem;   /* 8px */
@@ -118,25 +127,30 @@
   --space-12: 3rem;    /* 48px */
 
   /* =========================================================================
-     8. Border Radii
+     9. Border Radii
      ========================================================================= */
+  --radius-xs: 0.25rem;  /* 4px */
   --radius-sm: 0.375rem; /* 6px */
   --radius-md: 0.5rem;   /* 8px */
   --radius-lg: 0.75rem;  /* 12px */
   --radius-xl: 1rem;     /* 16px */
+  --radius-2xl: 1.25rem; /* 20px */
   --radius-full: 9999px;
 
   /* =========================================================================
-     9. Box Shadows & Elevations
+     10. Box Shadows & Elevations
      ========================================================================= */
-  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
-  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 10px 24px -4px rgba(0, 0, 0, 0.09), 0 4px 8px -2px rgba(0, 0, 0, 0.04);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  --shadow-card-hover: 0 8px 20px rgba(201, 40, 37, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 10px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 10px 10px -5px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 12px 28px -4px rgba(29, 78, 216, 0.10), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
 
   /* Transitions */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Touch Target */
+  --touch-target-min: 44px;
 }

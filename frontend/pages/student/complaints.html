@@ -77,11 +77,18 @@
           <div class="brand-subtitle">ITM University Gwalior · Student Workspace</div>
         </div>
       </a>
-      <div class="flex items-center gap-4">
+      <button type="button" class="navbar-mobile-toggle" aria-label="Toggle navigation menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="navbar-nav navbar-nav-collapsible">
         <a href="/pages/student/dashboard.html" class="nav-link">Dashboard</a>
-        <a href="/pages/student/complaints.html" class="nav-link active" style="font-weight: 600; color: var(--color-primary);">My Complaints</a>
+        <a href="/pages/student/complaints.html" class="nav-link active">My Complaints</a>
         <a href="/pages/student/new-complaint.html" class="btn btn-primary btn-sm">+ New Ticket</a>
-        <div id="student-status-badge" style="font-size: var(--font-xs); color: var(--color-text-muted); display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--color-bg-muted); border-radius: var(--radius-full); border: 1px solid var(--color-border);">
+        <div id="student-status-badge" style="font-size: var(--font-xs); color: var(--color-text-muted); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--color-bg-muted); border-radius: var(--radius-full); border: 1px solid var(--color-border);">
           <span id="student-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); box-shadow: 0 0 6px rgba(22, 163, 74, 0.6);"></span>
           <span id="student-status-label">Online</span>
         </div>
@@ -165,7 +172,7 @@
 
       <!-- Data Table -->
       <div id="table-container" class="table-responsive" style="display: none;">
-        <table class="table" style="margin-bottom: 0;">
+        <table class="table table-cards-mobile" style="margin-bottom: 0;">
           <thead>
             <tr>
               <th style="width: 140px;">Ticket #</th>
@@ -219,6 +226,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/utils.js"></script>
   <script src="/js/auth.js"></script>
+  <script src="/js/nav.js"></script>
   <script>
     // 1. Role enforcement
     if (window.Auth) {
@@ -335,23 +343,23 @@
             : '';
 
           tr.innerHTML = `
-            <td>
+            <td data-label="Ticket #">
               <span class="ticket-cell">${ticketSafe}</span>
             </td>
-            <td>
+            <td data-label="Category">
               <span style="font-weight: 500;">${catSafe}</span>
             </td>
-            <td>
+            <td data-label="Title">
               <span style="font-weight: 500; color: var(--color-text-main);">${titleSafe}</span>
               ${attachmentIndicator}
             </td>
-            <td>
+            <td data-label="Location">
               <span class="text-sm text-muted">Block ${blockSafe}, Rm ${roomSafe}</span>
             </td>
-            <td>${priorityBadge}</td>
-            <td>${statusBadge}</td>
-            <td class="text-sm text-muted">${dateSafe}</td>
-            <td style="text-align: right;">
+            <td data-label="Priority">${priorityBadge}</td>
+            <td data-label="Status">${statusBadge}</td>
+            <td data-label="Filed Date" class="text-sm text-muted">${dateSafe}</td>
+            <td data-label="Action" style="text-align: right;">
               <a href="/pages/student/complaint-details.html?id=${item.id}" class="btn btn-secondary btn-sm" style="padding: 0.35rem 0.65rem; font-size: var(--font-xs);">
                 View Details
               </a>

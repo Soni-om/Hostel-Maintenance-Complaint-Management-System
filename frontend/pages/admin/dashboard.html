@@ -16,6 +16,11 @@
       gap: 0.5rem;
       border-bottom: 2px solid var(--color-border);
       margin-bottom: 2rem;
+      overflow-x: auto;
+      white-space: nowrap;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      padding-bottom: 2px;
     }
 
     .tab-btn {
@@ -136,8 +141,9 @@
     .modal-card {
       background: var(--color-bg-surface);
       border-radius: var(--radius-lg);
-      width: 100%;
+      width: calc(100% - 2rem);
       max-width: 580px;
+      margin: 1rem;
       max-height: 90vh;
       overflow-y: auto;
       box-shadow: var(--shadow-xl);
@@ -221,8 +227,15 @@
           <div class="brand-subtitle">ITM University Gwalior · Admin Console</div>
         </div>
       </a>
-      <div class="flex items-center gap-4">
-        <div id="admin-status-badge" style="font-size: var(--font-xs); color: var(--color-text-muted); display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--color-bg-muted); border-radius: var(--radius-full); border: 1px solid var(--color-border);">
+      <button type="button" class="navbar-mobile-toggle" aria-label="Toggle navigation menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="navbar-nav navbar-nav-collapsible">
+        <div id="admin-status-badge" style="font-size: var(--font-xs); color: var(--color-text-muted); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--color-bg-muted); border-radius: var(--radius-full); border: 1px solid var(--color-border);">
           <span id="admin-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-light);"></span>
           <span id="admin-status-label">Checking API...</span>
         </div>
@@ -791,6 +804,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/utils.js"></script>
   <script src="/js/auth.js"></script>
+  <script src="/js/nav.js"></script>
   <script src="/js/avatar.js"></script>
   <script src="/js/profile.js"></script>
   <script>

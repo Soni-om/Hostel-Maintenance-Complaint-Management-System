@@ -20,11 +20,18 @@
           <div class="brand-subtitle">ITM University Gwalior · Student Workspace</div>
         </div>
       </a>
-      <div class="flex items-center gap-4">
+      <button type="button" class="navbar-mobile-toggle" aria-label="Toggle navigation menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="navbar-nav navbar-nav-collapsible">
         <a href="/pages/student/dashboard.html" class="nav-link">Dashboard</a>
         <a href="/pages/student/complaints.html" class="nav-link">My Complaints</a>
-        <div id="student-status-badge" style="font-size: var(--font-xs); color: var(--color-text-muted); display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--color-bg-muted); border-radius: var(--radius-full); border: 1px solid var(--color-border);">
-          <span id="student-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-light);"></span>
+        <div id="student-status-badge" style="font-size: var(--font-xs); color: var(--color-text-muted); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--color-bg-muted); border-radius: var(--radius-full); border: 1px solid var(--color-border);">
+          <span id="student-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); box-shadow: 0 0 6px rgba(22, 163, 74, 0.6);"></span>
           <span id="student-status-label">Online</span>
         </div>
         <span id="user-display-name" style="font-size: var(--font-sm); font-weight: 600; color: var(--color-text-main);">Student</span>
@@ -229,6 +236,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/utils.js"></script>
   <script src="/js/auth.js"></script>
+  <script src="/js/nav.js"></script>
   <script>
     // Enforce Student Role
     if (window.Auth) {
