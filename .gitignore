@@ -29,3 +29,6 @@ Thumbs.db
 *.sublime-project
 *.sublime-workspace
 
+# Local and mini projects
+React_mini_project/
+

@@ -51,12 +51,12 @@ router.get(
 );
 
 /**
- * @route   GET /api/complaints/mine or /api/v1/complaints/mine
+ * @route   GET /api/complaints/mine, /api/complaints/my, or /api/v1/...
  * @desc    Retrieve personal complaint list with pagination and filters
  * @access  Student only
  */
 router.get(
-  '/mine',
+  ['/mine', '/my'],
   requireRole('student'),
   validateComplaintListRules,
   ComplaintController.getStudentComplaints
